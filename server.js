@@ -96,4 +96,10 @@ wss.on('close', () => clearInterval(heartbeat));
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   server.listen(PORT, () => console.log(`PMaker en http://localhost:${PORT}  (comparte tu IP de red local con tus compañeros)`));
+  // Apagado limpio (docker stop, despliegues): avisa a los clientes cerrando sus conexiones
+  for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => {
+    for (const ws of wss.clients) ws.close(1001, 'Servidor reiniciando');
+    wss.close(); server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 3000).unref();
+  });
 }

@@ -1,0 +1,9 @@
+# docker compose up -d --build   →   http://TU-SERVIDOR:8000
+services:
+  pmaker:
+    build: .
+    image: pmaker
+    ports:
+      - "${PMAKER_PORT:-8000}:8000"
+    restart: unless-stopped
+    init: true
