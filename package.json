@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node tests/smoke.js && node tests/interp.js && node tests/online.js"
+    "test": "node tests/smoke.js && node tests/camera.js && node tests/interp.js && node tests/online.js"
   },
   "dependencies": {
     "ws": "^8.23.1"

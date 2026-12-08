@@ -41,7 +41,24 @@ export class Input {
     });
   }
 
-  showTouch(on) { this.touchEl?.classList.toggle('show', on && this.isTouch); }
+  showTouch(on) { this.touchEl?.classList.toggle('show', on && this.isTouch); this._insets = null; }
+
+  // Cuánto tapan los botones táctiles en cada borde (px): la cámara encuadra al personaje fuera de esa zona.
+  // Se mide de los botones reales, así que mover un botón en index.html basta.
+  touchInsets() {
+    const key = innerWidth + 'x' + innerHeight;
+    if (this._insets?.key === key) return this._insets;
+    const ins = { key, l: 0, r: 0, t: 0, b: 0 };
+    if (this.touchEl?.classList.contains('show')) {
+      const M = 8, W = innerWidth, H = innerHeight;
+      for (const el of this.touchEl.querySelectorAll('button')) {
+        const r = el.getBoundingClientRect();
+        if (r.left + r.width / 2 < W / 2) ins.l = Math.max(ins.l, r.right + M); else ins.r = Math.max(ins.r, W - r.left + M);
+        if (r.bottom > H - 40) ins.b = Math.max(ins.b, H - r.top + M);   // fila de abajo (moverse, dash): ahí está el suelo
+      }
+    }
+    return this._insets = ins;
+  }
   down(code) { return this.keys.has(code) || this.edges.has(code); }   // incluye toques más cortos que un frame
   keyPressed(code) { return this.edges.has(code); }
 

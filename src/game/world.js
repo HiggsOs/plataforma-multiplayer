@@ -128,9 +128,12 @@ export class World {
     g.addColorStop(0, '#1b2a4e'); g.addColorStop(1, '#3a2f5b');
     ctx.fillStyle = g; ctx.fillRect(0, 0, view.w, view.h);
 
-    const cam = this.camera; cam.vw = view.w; cam.vh = view.h;
+    const cam = this.camera; cam.vw = view.w; cam.vh = view.h; cam.inset = view.inset;
     cam.apply(ctx, view);
     const [x0, y0, x1, y1] = cam.tileBounds(), L = this.level;
+    // Lo que se ve fuera del mundo bajo los botones táctiles: tierra abajo, sin nada a los lados
+    const vr = cam.worldRect(), LH = L.h * T;
+    if (vr.y1 > LH) { ctx.fillStyle = '#2a3150'; ctx.fillRect(vr.x0, LH, vr.x1 - vr.x0, vr.y1 - LH); }
     for (let ty = Math.max(0, y0); ty <= Math.min(L.h - 1, y1); ty++)
       for (let tx = Math.max(0, x0); tx <= Math.min(L.w - 1, x1); tx++) {
         const ch = L.get(tx, ty);

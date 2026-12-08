@@ -47,6 +47,7 @@ function frame(now) {
   while (acc >= STEP) { app.input.poll(); app.scene?.update?.(STEP); acc -= STEP; }
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   ctx.clearRect(0, 0, view.w, view.h);
+  view.inset = app.input.touchInsets();
   app.scene?.render?.(ctx, view);
   requestAnimationFrame(frame);
 }
