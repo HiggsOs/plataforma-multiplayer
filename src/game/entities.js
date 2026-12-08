@@ -1,0 +1,275 @@
+// Registro de entidades. Cada tipo: create(x, y, tileDef, rot), update?(e, world, dt), touch?(e, player, world), draw(ctx, e, t)
+// Enemigos: además hit(e, world, 'fire'|'ice') para recibir proyectiles.
+import { T } from './tiles.js';
+import { moveBody, overlap } from './physics.js';
+import { POWERS } from './powers.js';
+import { setOrbAbility, ABILITIES } from './abilities.js';
+
+const box = (x, y, w, h) => ({ x, y, w, h });
+const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];   // rotación 0-3 → dirección (derecha, abajo, izquierda, arriba)
+const center = e => [e.x + e.w / 2, e.y + e.h / 2];
+const ORB_COLORS = { doubleJump: '#cc5de8', wallJump: '#20c997', glide: '#fab005', dash: '#ff922b' };
+
+// Un proyectil golpea al primer enemigo que toque (los enemigos definen hit(e, world, tipo))
+function hitEnemies(shot, w, kind) {
+  const target = w.entities.find(o => !o.dead && ENTITIES[o.type].hit && overlap(shot, o));
+  if (!target) return;
+  ENTITIES[target.type].hit(target, w, kind);
+  shot.dead = true;
+}
+
+// Comportamiento común de enemigos (se mezcla con ...ENEMY): pisarlos, romperlos con dash/aplastar, fuego y hielo.
+const ENEMY = {
+  touch(e, p, w) {
+    if (e.frozen > 0) return (p.dashing || p.pounding) && ENEMY.hit(e, w, 'fire');   // bloque de hielo: se rompe con dash/aplastar
+    const g = p.gdir ?? 1;   // con gravedad invertida se pisa desde abajo
+    const stomp = p.vy * g > 0 && (g > 0 ? p.prevBottom <= e.y + 10 : p.prevTop >= e.y + e.h - 10);
+    if (!(stomp || p.dashing || p.pounding)) return w.hurt(p);
+    e.dead = true; w.burst(e.x + e.w / 2, e.y + e.h / 2, '#e64980', 12);
+    if (stomp && !p.pounding) { p.vy = -475 * g; p.jumping = false; }
+  },
+  hit(e, w, kind) {
+    if (kind === 'ice') { e.frozen = 5; w.burst(e.x + e.w / 2, e.y + e.h / 2, '#a5d8ff', 10); }
+    else { e.dead = true; w.burst(e.x + e.w / 2, e.y + e.h / 2, '#ff6b35', 12); }
+  },
+};
+const drawFrozen = (ctx, e) => {   // capa de hielo; parpadea cuando está por descongelarse
+  if (!(e.frozen > 0)) return;
+  ctx.globalAlpha = e.frozen < 1.2 && Math.floor(e.frozen * 10) % 2 ? .35 : .75;
+  ctx.fillStyle = '#a5d8ff'; ctx.fillRect(e.x - 3, e.y - 3, e.w + 6, e.h + 6); ctx.globalAlpha = 1;
+};
+
+const flagPole = (ctx, e) => { ctx.fillStyle = '#dee2e6'; ctx.fillRect(e.x + 2, e.y, 4, e.h); };
+
+export const ENTITIES = {
+  coin: {
+    create: (x, y) => box(x + 8, y + 8, 16, 16),
+    touch(e, p, w) { e.dead = true; w.coins++; w.burst(e.x + 8, e.y + 8, '#ffd43b', 6); },
+    draw(ctx, e, t) {
+      ctx.fillStyle = '#ffd43b'; ctx.beginPath();
+      ctx.ellipse(e.x + 8, e.y + 8, 8 * Math.abs(Math.cos(t * 3 + e.x * .05)) + 1, 8, 0, 0, Math.PI * 2); ctx.fill();
+    },
+  },
+
+  orb: {
+    create: (x, y, def) => ({ ...box(x + 6, y + 6, 20, 20), ability: def.ability }),
+    touch(e, p, w) {
+      const old = setOrbAbility(p, e.ability);
+      if (old === false) return;   // ya la tenía: el orbe queda para otro jugador
+      e.dead = true; w.burst(e.x + 10, e.y + 10, ORB_COLORS[e.ability], 14);
+      w.say(`P${p.slot + 1} ${old ? `cambió ${ABILITIES[old].label} por` : 'aprendió:'} ${ABILITIES[e.ability].label}`);
+    },
+    draw(ctx, e, t) {
+      const r = 9 + Math.sin(t * 4) * 1.5;
+      ctx.fillStyle = ORB_COLORS[e.ability] ?? '#fff'; ctx.beginPath(); ctx.arc(e.x + 10, e.y + 10, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x + 10, e.y + 10, r + 4, t * 3, t * 3 + 4); ctx.stroke(); ctx.lineWidth = 1;
+    },
+  },
+
+  checkpoint: {
+    create: (x, y) => ({ ...box(x + 10, y - T, 12, T * 2), on: false }),
+    touch(e, p, w) {
+      if (e.on) return;
+      w.entities.forEach(o => { if (o.type === 'checkpoint') o.on = false; });
+      e.on = true; w.spawn = { x: e.x + e.w / 2, y: e.y + e.h };
+      w.burst(e.x + 6, e.y + 8, '#51cf66', 12); w.say('¡Checkpoint!');
+    },
+    draw(ctx, e) {
+      flagPole(ctx, e);
+      ctx.fillStyle = e.on ? '#51cf66' : '#868e96'; ctx.beginPath();
+      ctx.moveTo(e.x + 6, e.y + 2); ctx.lineTo(e.x + 26, e.y + 10); ctx.lineTo(e.x + 6, e.y + 18); ctx.fill();
+    },
+  },
+
+  goal: {
+    create: (x, y) => ({ ...box(x + 4, y - T, 24, T * 2), sides: {} }),
+    touch(e, p, w) { w.win(p); },
+    update(e, w) {   // cruzar la línea del mástil a CUALQUIER altura también cuenta (p. ej. saltando con luna)
+      const pole = e.x + 4;
+      for (const p of w.players) {
+        if (p.dead) { delete e.sides[p.slot]; continue; }   // al reaparecer no cuenta como cruce
+        const side = Math.sign(p.x + p.w / 2 - pole) || 1, prev = e.sides[p.slot];
+        e.sides[p.slot] = side;
+        if (prev !== undefined && prev !== side) return w.win(p);
+      }
+    },
+    draw(ctx, e) {
+      flagPole(ctx, e);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+        ctx.fillStyle = (i + j) % 2 ? '#212529' : '#f8f9fa'; ctx.fillRect(e.x + 6 + i * 5, e.y + 2 + j * 5, 5, 5);
+      }
+    },
+  },
+
+  walker: {
+    create: (x, y) => ({ ...box(x + 3, y + 8, 26, 24), vx: 0, vy: 0, dir: -1, gravity: 2000, maxFall: 900 }),
+    update(e, w, dt) {
+      if (e.frozen > 0) { e.frozen -= dt; e.vx = 0; return moveBody(e, w, dt); }
+      e.vx = e.dir * 70;
+      moveBody(e, w, dt);
+      if (e.hitWall) e.dir *= -1;
+      else if (e.onGround && !w.level.standable(e.dir > 0 ? e.x + e.w + 2 : e.x - 2, e.y + e.h + 2)) e.dir *= -1;
+      if (e.y > w.level.h * T + 64) e.dead = true;
+    },
+    ...ENEMY,
+    draw(ctx, e) {
+      ctx.fillStyle = '#e64980'; ctx.fillRect(e.x, e.y, e.w, e.h - 4);
+      ctx.fillStyle = '#862e9c'; ctx.fillRect(e.x + 2, e.y + e.h - 6, 8, 6); ctx.fillRect(e.x + e.w - 10, e.y + e.h - 6, 8, 6);
+      const ex = e.x + e.w / 2 + e.dir * 4;
+      ctx.fillStyle = '#fff'; ctx.fillRect(ex - 8, e.y + 6, 6, 6); ctx.fillRect(ex + 2, e.y + 6, 6, 6);
+      ctx.fillStyle = '#000'; ctx.fillRect(ex - 6 + e.dir * 2, e.y + 8, 3, 3); ctx.fillRect(ex + 4 + e.dir * 2, e.y + 8, 3, 3);
+      drawFrozen(ctx, e);
+    },
+  },
+
+  saw: {   // sierra giratoria: siempre hace daño. Móvil: va y vuelve en la dirección de su rotación hasta chocar
+    create: (x, y, def, rot = 0) => ({ ...box(x + 3, y + 3, 26, 26), vx: 0, vy: 0, speed: def.fixed ? 0 : 110, dir: [...DIRS[rot]], noGravity: true, gravity: 0, maxFall: 0 }),
+    update(e, w, dt) {
+      if (!e.speed) return;
+      e.vx = e.dir[0] * e.speed; e.vy = e.dir[1] * e.speed;
+      moveBody(e, w, dt);
+      if (e.hitWall) e.dir[0] *= -1;
+      if (e.dir[1] && (e.vy === 0 || e.y < 0 || e.y + e.h > w.level.h * T)) e.dir[1] *= -1;   // chocó arriba/abajo o salió del mundo
+    },
+    touch(e, p, w) {   // círculo contra caja (más justo que caja contra caja)
+      const [cx, cy] = center(e);
+      const dx = cx - Math.max(p.x, Math.min(cx, p.x + p.w)), dy = cy - Math.max(p.y, Math.min(cy, p.y + p.h));
+      if (dx * dx + dy * dy < 11 * 11) w.hurt(p);
+    },
+    draw(ctx, e, t) {
+      const [cx, cy] = center(e), n = 10, a0 = t * 12;
+      ctx.fillStyle = '#ced4da'; ctx.beginPath();
+      for (let i = 0; i < n * 2; i++) { const r = i % 2 ? 10 : 14, a = a0 + i * Math.PI / n; ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+      ctx.fill();
+      ctx.fillStyle = '#495057'; ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fill();
+      if (e.speed) {   // flecha: hacia dónde se mueve
+        const [dx, dy] = e.dir;
+        ctx.fillStyle = '#ff6b6b'; ctx.beginPath();
+        ctx.moveTo(cx + dx * 19, cy + dy * 19); ctx.lineTo(cx + dx * 14 - dy * 4, cy + dy * 14 + dx * 4); ctx.lineTo(cx + dx * 14 + dy * 4, cy + dy * 14 - dx * 4); ctx.fill();
+      }
+    },
+  },
+
+  drone: {   // patrulla en el aire; si te ve dentro de su cono (y sin paredes en medio) se detiene, apunta y dispara
+    RANGE: 7 * T, SLOPE: 0.6,
+    create: (x, y) => ({ ...box(x + 3, y + 8, 26, 16), home: x + 3, dir: -1, state: 'patrol', aim: 0, cd: 0, lost: 0, target: null }),
+    sees(e, w, p) {
+      const [ex, ey] = center(e), [px, py] = center(p), dx = px - ex, dy = py - ey, D = ENTITIES.drone;
+      if (Math.sign(dx) !== e.dir || Math.abs(dx) > D.RANGE || Math.abs(dy) > Math.abs(dx) * D.SLOPE) return false;
+      const steps = Math.ceil(Math.hypot(dx, dy) / 8);   // línea de visión: ¿hay un bloque sólido en medio?
+      for (let i = 1; i < steps; i++) if (w.level.def(Math.floor((ex + dx * i / steps) / T), Math.floor((ey + dy * i / steps) / T)).solid) return false;
+      return true;
+    },
+    update(e, w, dt) {
+      if (e.frozen > 0) { e.frozen -= dt; return; }
+      const D = ENTITIES.drone, seen = w.players.find(p => !p.dead && D.sees(e, w, p));
+      e.cd -= dt;
+      if (seen) { e.state = 'alert'; e.target = seen; e.lost = 0; }
+      else if (e.state === 'alert' && (e.lost += dt) > 1) { e.state = 'patrol'; e.aim = 0; }
+      if (e.state === 'patrol') {
+        e.x += e.dir * 50 * dt;
+        const ahead = Math.floor((e.dir > 0 ? e.x + e.w : e.x) / T), row = Math.floor((e.y + e.h / 2) / T);
+        if (Math.abs(e.x - e.home) > 3 * T || w.level.def(ahead, row).solid) { e.dir *= -1; e.x += e.dir * 2; }
+        return;
+      }
+      if (!seen) return;
+      if ((e.aim += dt) < 0.45 || e.cd > 0) return;   // 0.45 s de aviso antes del primer disparo
+      const [ex, ey] = center(e), [px, py] = center(seen), d = Math.hypot(px - ex, py - ey);
+      w.add('bullet', ex + e.dir * 14, ey, { vx: (px - ex) / d * 320, vy: (py - ey) / d * 320 });
+      e.cd = 1.1;
+    },
+    ...ENEMY,
+    draw(ctx, e, t) {
+      const [cx, cy] = center(e), alert = e.state === 'alert', D = ENTITIES.drone;
+      ctx.fillStyle = alert ? 'rgba(255,80,80,.18)' : 'rgba(255,230,120,.10)';   // cono de visión
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + e.dir * D.RANGE, cy - D.RANGE * D.SLOPE); ctx.lineTo(cx + e.dir * D.RANGE, cy + D.RANGE * D.SLOPE); ctx.fill();
+      const by = e.y + Math.sin(t * 5 + e.home) * 2;
+      ctx.fillStyle = '#343a40'; ctx.fillRect(e.x, by, e.w, e.h);
+      ctx.fillStyle = '#868e96'; const sp = Math.abs(Math.sin(t * 40)) * 9;   // hélices
+      ctx.fillRect(e.x + 4 - sp / 2, by - 4, 6 + sp, 2); ctx.fillRect(e.x + e.w - 10 - sp / 2, by - 4, 6 + sp, 2);
+      ctx.fillStyle = alert ? (e.aim < 0.45 && Math.floor(t * 16) % 2 ? '#fff' : '#ff4d4f') : '#69db7c';   // ojo: verde vigilando, rojo atacando
+      ctx.beginPath(); ctx.arc(cx + e.dir * 6, by + e.h / 2, 4, 0, Math.PI * 2); ctx.fill();
+      drawFrozen(ctx, e);
+    },
+  },
+
+  bullet: {
+    create: (x, y, o) => ({ ...box(x - 4, y - 4, 8, 8), vx: o.vx, vy: o.vy, life: 3 }),
+    update(e, w, dt) {
+      e.x += e.vx * dt; e.y += e.vy * dt;
+      const [cx, cy] = center(e);
+      if ((e.life -= dt) <= 0 || w.level.def(Math.floor(cx / T), Math.floor(cy / T)).solid) { e.dead = true; w.burst(cx, cy, '#ff8787', 4); }
+    },
+    touch(e, p, w) { e.dead = true; w.hurt(p); },
+    draw(ctx, e) { ctx.fillStyle = '#ff4d4f'; ctx.beginPath(); ctx.arc(e.x + 4, e.y + 4, 4, 0, Math.PI * 2); ctx.fill(); },
+  },
+
+  portal: {   // invierte la gravedad del jugador que lo atraviesa (cada vez que entra, no mientras está dentro)
+    create: (x, y) => ({ ...box(x + 6, y - T, 20, T * 2), inside: {} }),
+    update(e, w) {
+      for (const p of w.players) {
+        const now = !p.dead && overlap(p, e);
+        if (now && !e.inside[p.slot]) {
+          p.gdir = -(p.gdir ?? 1); p.vy *= 0.3; p.onGround = false; p.pounding = false;
+          w.burst(p.x + p.w / 2, p.y + p.h / 2, '#9775fa', 12);
+        }
+        e.inside[p.slot] = now;
+      }
+    },
+    draw(ctx, e, t) {
+      const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
+      ctx.fillStyle = '#9775fa55'; ctx.beginPath(); ctx.ellipse(cx, cy, e.w / 2 + 2, e.h / 2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#b197fc'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(cx, cy, e.w / 2, e.h / 2 - 2, 0, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1;
+      ctx.fillStyle = '#e5dbff';   // flechas que suben y bajan
+      for (const d of [-1, 1]) {
+        const ay = cy + d * (8 + Math.sin(t * 4) * 4);
+        ctx.beginPath(); ctx.moveTo(cx - 6, ay); ctx.lineTo(cx + 6, ay); ctx.lineTo(cx, ay + d * 8); ctx.fill();
+      }
+    },
+  },
+
+  powerup: {
+    create: (x, y, def) => ({ ...box(x + 5, y + 5, 22, 22), power: def.power }),
+    touch(e, p, w) {
+      if (p.power === e.power) return;   // ya lo tiene: lo deja para otro jugador
+      const old = POWERS[p.power], pw = POWERS[e.power];
+      p.power = e.power; e.dead = true;   // un solo poder a la vez: el nuevo reemplaza al anterior y el objeto desaparece
+      w.burst(e.x + 11, e.y + 11, pw.color, 14);
+      w.say(`P${p.slot + 1} ${old ? `cambió ${old.icon} por` : 'obtuvo el poder:'} ${pw.label} ${pw.icon}`);
+    },
+    draw(ctx, e, t) {
+      const pw = POWERS[e.power], bob = Math.sin(t * 3) * 3;
+      ctx.save(); ctx.translate(e.x + 11, e.y + 11 + bob); ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = pw.color; ctx.fillRect(-10, -10, 20, 20); ctx.restore();
+      ctx.font = '14px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(pw.icon, e.x + 11, e.y + 12 + bob);
+    },
+  },
+
+  fireball: {   // rebota por el suelo, quema enemigos
+    create: (x, y, o) => ({ ...box(x - 6, y - 6, 12, 12), vx: 0, vy: 150, dir: o.dir, owner: o.owner, life: 2, gravity: 1800, maxFall: 700 }),
+    update(e, w, dt) {
+      e.vx = e.dir * 430; moveBody(e, w, dt);
+      if (e.onGround) e.vy = -260;   // rebote bajo: así no pasa por encima de los enemigos
+      if (e.hitWall || (e.life -= dt) <= 0 || e.y > w.level.h * T) { e.dead = true; w.burst(e.x + 6, e.y + 6, '#ff6b35', 5); }
+      hitEnemies(e, w, 'fire');
+    },
+    draw(ctx, e, t) {
+      ctx.fillStyle = '#ff6b35'; ctx.beginPath(); ctx.arc(e.x + 6, e.y + 6, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffd43b'; ctx.beginPath(); ctx.arc(e.x + 6, e.y + 6, 3 + Math.sin(t * 30), 0, Math.PI * 2); ctx.fill();
+    },
+  },
+
+  iceball: {   // va en línea recta y congela: el enemigo congelado sirve de plataforma
+    create: (x, y, o) => ({ ...box(x - 7, y - 5, 14, 10), vx: 0, vy: 0, dir: o.dir, owner: o.owner, life: 0.7, noGravity: true, gravity: 0, maxFall: 0 }),
+    update(e, w, dt) {
+      e.vx = e.dir * 480; moveBody(e, w, dt);
+      if (e.hitWall || (e.life -= dt) <= 0) { e.dead = true; w.burst(e.x + 7, e.y + 5, '#a5d8ff', 5); }
+      hitEnemies(e, w, 'ice');
+    },
+    draw(ctx, e) {
+      ctx.fillStyle = '#d0ebff'; ctx.beginPath();
+      ctx.moveTo(e.x, e.y + 5); ctx.lineTo(e.x + 7, e.y); ctx.lineTo(e.x + 14, e.y + 5); ctx.lineTo(e.x + 7, e.y + 10); ctx.fill();
+    },
+  },
+};

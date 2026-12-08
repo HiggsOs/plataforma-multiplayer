@@ -1,0 +1,69 @@
+// Abstracción de entrada: cada "dispositivo" (teclado izq/der, mando 0-3, táctil)
+// produce las mismas acciones. Los jugadores sólo conocen el id de su dispositivo.
+export const ACTIONS = ['left', 'right', 'down', 'jump', 'dash', 'power', 'start'];
+const DEVICES = ['kbL', 'kbR', 'touch', 'pad0', 'pad1', 'pad2', 'pad3'];
+
+const KEYMAPS = {
+  kbL: { left: ['KeyA'], right: ['KeyD'], down: ['KeyS'], jump: ['KeyW', 'Space'], dash: ['ShiftLeft', 'KeyF'], power: ['KeyE', 'KeyG'], start: ['Enter'] },
+  kbR: { left: ['ArrowLeft'], right: ['ArrowRight'], down: ['ArrowDown'], jump: ['ArrowUp', 'Numpad0', 'Slash'], dash: ['ShiftRight', 'Period', 'Numpad1'], power: ['ControlRight', 'Comma', 'Numpad2'], start: ['Enter'] },
+};
+const b = (g, i) => !!g.buttons[i]?.pressed;
+const PAD = {
+  left: g => g.axes[0] < -0.4 || b(g, 14),
+  right: g => g.axes[0] > 0.4 || b(g, 15),
+  down: g => g.axes[1] > 0.6 || b(g, 13),
+  jump: g => b(g, 0),
+  dash: g => b(g, 2) || b(g, 5) || b(g, 7),
+  power: g => b(g, 1) || b(g, 3) || b(g, 4),
+  start: g => b(g, 9),
+};
+const NONE = { held: {}, pressed: {} };
+
+export class Input {
+  keys = new Set(); fresh = new Set(); edges = new Set();
+  touch = {}; state = {};
+  isTouch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+
+  constructor(touchEl) {
+    this.touchEl = touchEl;
+    addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT') return;
+      if (!e.repeat) this.fresh.add(e.code);
+      this.keys.add(e.code);
+      if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
+    });
+    addEventListener('keyup', e => this.keys.delete(e.code));
+    addEventListener('blur', () => this.keys.clear());
+    touchEl?.querySelectorAll('[data-a]').forEach(el => {
+      const set = v => e => { e.preventDefault(); this.touch[el.dataset.a] = v; };
+      el.addEventListener('pointerdown', set(true));
+      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, set(false));
+    });
+  }
+
+  showTouch(on) { this.touchEl?.classList.toggle('show', on && this.isTouch); }
+  down(code) { return this.keys.has(code) || this.edges.has(code); }   // incluye toques más cortos que un frame
+  keyPressed(code) { return this.edges.has(code); }
+
+  read(id) {
+    const map = KEYMAPS[id];
+    if (map) return Object.fromEntries(ACTIONS.map(a => [a, map[a].some(k => this.down(k))]));
+    if (id === 'touch') return this.isTouch ? { ...this.touch } : null;
+    const g = globalThis.navigator?.getGamepads?.()[+id.slice(3)];
+    return g ? Object.fromEntries(ACTIONS.map(a => [a, PAD[a](g)])) : null;
+  }
+
+  // Se llama una vez por paso fijo: calcula held/pressed de cada dispositivo.
+  poll() {
+    this.edges = this.fresh; this.fresh = new Set();
+    for (const id of DEVICES) {
+      const held = this.read(id);
+      if (!held) { delete this.state[id]; continue; }
+      const prev = this.state[id]?.held ?? {};
+      this.state[id] = { held, pressed: Object.fromEntries(ACTIONS.map(a => [a, !!held[a] && !prev[a]])) };
+    }
+  }
+
+  ctrl(id) { return this.state[id] ?? NONE; }
+  devices() { return Object.keys(this.state); }
+}

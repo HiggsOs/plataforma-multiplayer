@@ -1,0 +1,74 @@
+import { h, btn, panel, toast, copyText, download, pickFile } from '../core/dom.js';
+import { Store, shareLink } from '../core/storage.js';
+import { Saves, newSave, parseSave, clearedCount, bestCoins } from '../core/saves.js';
+import { WORLDS } from '../worlds.js';
+import { drawMenuBackground } from '../game/render.js';
+
+export function MenuScene({ shared, view } = {}) {
+  let app, t = 0;
+  const play = (levels, back = () => app.go('menu', { shared })) => app.go('lobby', { levels, back });
+
+  const main = () => app.ui(panel(
+    h('h1', {}, 'PMaker'),
+    h('p', { className: 'hint' }, 'Plataformas cooperativas · 1 a 4 jugadores'),
+    btn('▶ Jugar', slots),
+    btn('🌐 En línea', () => app.go('online')),
+    btn('🛠 Crear mundo', () => app.go('editor')),
+    btn('📂 Mis mundos', mine),
+    shared && btn(`🔗 Mundo compartido: “${shared.name}”`, sharedView),
+  ));
+
+  const mine = () => {
+    const list = Store.all();
+    app.ui(panel(
+      h('h2', {}, 'Mis mundos'),
+      list.length ? h('div', { className: 'list' }, list.map(l => h('div', { className: 'item' },
+        h('span', {}, l.name),
+        btn('▶', () => play([l], () => app.go('menu'))),
+        btn('✏', () => app.go('editor', l), { title: 'Editar' }),
+        btn('🔗', async () => copyText(await shareLink(l)), { title: 'Copiar enlace' }),
+        btn('🗑', () => confirm(`¿Borrar “${l.name}”?`) && (Store.remove(l.id), mine()), { title: 'Borrar' }),
+      ))) : h('p', { className: 'hint' }, 'Aún no guardaste mundos. ¡Crea uno en el editor!'),
+      btn('← Volver', main),
+    ));
+  };
+
+  // Partidas: continuar, empezar nueva, borrar, exportar/importar archivo
+  const slots = () => app.ui(panel(
+    h('h2', {}, 'Partidas'),
+    h('div', { className: 'list' }, Saves.all().map((s, i) => h('div', { className: 'item' },
+      h('span', {}, h('b', {}, `Partida ${i + 1}`), h('br'), h('small', { className: 'hint' }, s
+        ? `${clearedCount(s, WORLDS)}/${WORLDS.length} mundos · 🪙 ${bestCoins(s)} · ${new Date(s.updated).toLocaleString()}`
+        : 'Vacía')),
+      s ? [
+        btn('▶ Continuar', () => app.go('worlds', { slot: i })),
+        btn('⬇', () => download(`pmaker-partida-${i + 1}.json`, JSON.stringify(s, null, 1)), { title: 'Guardar partida en un archivo' }),
+        btn('🗑', () => confirm(`¿Borrar la partida ${i + 1}? Se pierde el progreso.`) && (Saves.remove(i), slots()), { title: 'Borrar' }),
+      ] : [
+        btn('✚ Nueva', () => { Saves.put(i, newSave()); app.go('worlds', { slot: i }); }),
+        btn('⬆', () => importSave(i), { title: 'Cargar partida desde un archivo' }),
+      ],
+    ))),
+    btn('← Volver', main),
+  ));
+  const importSave = async i => {
+    const f = await pickFile();
+    try { Saves.put(i, parseSave(await f.text())); toast('Partida cargada'); slots(); }
+    catch { toast('⚠ Ese archivo no es una partida válida'); }
+  };
+
+  const sharedView = () => app.ui(panel(
+    h('h2', {}, 'Te compartieron un mundo'),
+    h('p', {}, `“${shared.name}”`),
+    btn('▶ Jugar', () => play([shared])),
+    btn('✏ Editar / remix', () => app.go('editor', { ...shared, id: undefined })),
+    btn('💾 Guardar en Mis mundos', () => { Store.save({ ...shared, id: undefined }); toast('Guardado'); }),
+    btn('← Menú', main),
+  ));
+
+  return {
+    enter(a) { app = a; view === 'slots' ? slots() : shared ? sharedView() : main(); },
+    update(dt) { t += dt; },
+    render(ctx, v) { drawMenuBackground(ctx, v, t); },
+  };
+}
