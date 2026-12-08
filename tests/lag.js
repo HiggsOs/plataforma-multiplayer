@@ -19,8 +19,8 @@ class FakeWS {
   send(raw) {
     const m = JSON.parse(raw);
     if (m.t !== 'relay') return;
-    const isHost = this === host, msg = JSON.stringify({ t: 'relay', from: this.id, host: isHost, data: m.data });
-    const to = !isHost && m.to !== 'all' ? [host] : conns.filter(o => o !== this && (m.to === 'all' || m.to === o.id));
+    const msg = JSON.stringify({ t: 'relay', from: this.id, host: this === host, data: m.data }), dest = m.to ?? host.id;
+    const to = conns.filter(o => o !== this && (dest === 'all' || dest === o.id));
     for (const o of to) {
       // los mensajes de una misma conexión llegan en orden (TCP): nunca antes que el anterior
       const at = Math.max(frame + LAT + Math.floor(rnd() * (JITTER + 1)), o.lastAt ?? 0);
@@ -35,6 +35,7 @@ const deliver = () => {
 
 const [nH, nA, nB] = await Promise.all([1, 2, 3].map(() => connect('fake', FakeWS)));
 host = conns[0];
+for (const c of conns) c.onmessage({ data: JSON.stringify({ t: 'members', host: host.id, ids: conns.map(o => o.id) }) });   // sin WebRTC en Node: todo por el servidor
 const app = { input: { ctrl: () => ({ held: {}, pressed: {} }), keyPressed: () => false }, go() {} };
 const sH = new RoomSession(app, nH, { isHost: true, playerName: 'H' });
 const sA = new RoomSession(app, nA, { isHost: false, playerName: 'A' });

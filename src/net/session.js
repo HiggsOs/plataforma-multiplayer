@@ -14,6 +14,13 @@ const MAX_PLAYERS = 4;
 // Estado del personaje que manda el invitado (lo que su máquina simula)
 export const OWN_FIELDS = ['x', 'y', 'vx', 'vy', 'facing', 'squash', 'dead', 'invuln', 'power', 'gdir', 'onGround', 'gliding', 'dashing', 'pounding', 'prevBottom', 'prevTop'];
 const NO_INPUT = { held: {}, pressed: {} };
+// Por el canal rápido los mensajes pueden llegar desordenados: se descarta uno más viejo que el último visto
+// (salvo un salto grande hacia atrás: el otro empezó un mundo nuevo y su reloj volvió a 0)
+export const fresh = (last, key, ts) => {
+  const p = last.get(key);
+  if (p != null && ts <= p && p - ts < 1) return false;
+  last.set(key, ts); return true;
+};
 const validState = d => Array.isArray(d.s) && d.s.length === OWN_FIELDS.length && Number.isFinite(d.s[0]) && Number.isFinite(d.s[1]) && Number.isFinite(d.ts);
 
 export class RoomSession {
@@ -46,7 +53,7 @@ export class RoomSession {
       });
       const owns = (d, from) => this.world && this.roster[d.slot]?.owner === from && this.world.players[d.slot];
       net.onMsg('me', (d, from) => {   // estado del personaje de un invitado: sólo de los suyos
-        if (!owns(d, from) || !validState(d)) return;
+        if (!owns(d, from) || !validState(d) || !fresh(this.lastMe, d.slot, d.ts)) return;
         this.remoteState.set(d.slot, d.s);
         this.interp?.push(d.slot, d.s[0], d.s[1], this.world.t, d.ts, from);
       });
@@ -104,7 +111,7 @@ export class RoomSession {
         step: () => this.applyRemoteStates(),
       },
       onLoad: (i, w) => {
-        this.world = w; w.fx = []; this.remoteState.clear(); this.interp = new Interpolator();
+        this.world = w; w.fx = []; this.remoteState.clear(); this.lastMe = new Map(); this.interp = new Interpolator();
         const tell = (p, patch) => this.net.to(this.roster[p.slot].owner, { k: 'patch', slot: p.slot, patch });
         w.onRemotePatch = tell;
         w.onRemoteHurt = (p, force) => tell(p, { hurt: force ? 2 : 1 });

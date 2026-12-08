@@ -67,6 +67,13 @@ try {
   assert.deepEqual(hs.roster.map(r => [r.name, r.char]), [['Ana', 0], ['Beto', 2]], 'el anfitrión arma la lista con los dos');
   assert.deepEqual(gs.roster.map(r => r.name), ['Ana', 'Beto'], 'el invitado recibe la lista');
   console.log('✓ sala: la lista de jugadores se comparte');
+  // El servidor avisa quiénes están (para la conexión directa) y reenvía a un miembro puntual
+  assert.deepEqual(guest.members.sort(), [host.id, guest.id].sort(), 'el invitado sabe quiénes están en la sala');
+  assert.equal(guest.hostId, host.id, 'y quién es el anfitrión');
+  const gotRtc = new Promise(r => host.onMsg('ping', (d, from, isHost) => r({ from, isHost })));
+  guest.to(host.id, { k: 'ping' });
+  assert.deepEqual(await gotRtc, { from: guest.id, isHost: false }, 'un invitado puede mandarle a un miembro puntual (marcado como no anfitrión)');
+  console.log('✓ sala: lista de miembros y reenvío a un miembro (para presentar la conexión directa)');
 
   let started = null; gs.ui.start = d => { started = d; };
   const arena = { name: 'prueba', rows: ['............................................', '............................................', '..P..F........z.......................z.....', '############################################'] };

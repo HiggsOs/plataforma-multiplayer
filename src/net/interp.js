@@ -52,8 +52,8 @@ export class Interpolator {
     if (!e) this.buf.set(key, e = { src, s: [] });
     e.src = src;
     const b = e.s, last = b[b.length - 1];
-    if (last && Math.hypot(x - last.x, y - last.y) > this.snapDist) b.length = 0;   // teletransporte: no deslizar
-    while (b.length && b[b.length - 1].t >= sent) b.pop();   // llegó desordenado o repetido: vale el más nuevo
+    if (last && sent <= last.t && last.t - sent < 1) return;   // llegó tarde o repetido: ya hay uno más nuevo
+    if (last && (sent < last.t || Math.hypot(x - last.x, y - last.y) > this.snapDist)) b.length = 0;   // reloj nuevo o teletransporte: no deslizar
     b.push({ t: sent, x, y });
     while (b.length > 2 && b[1].t < sent - 1) b.shift();
   }

@@ -9,7 +9,7 @@ npm install
 npm start
 ```
 
-Abrir http://localhost:8000. Pruebas sin navegador: `npm test`.
+Abrir http://localhost:8000. Pruebas sin navegador: `npm test`. Prueba de la conexión directa en un Chromium real: `npm run test:browser`.
 
 Sin el servidor (por ejemplo, con `python3 -m http.server`) funciona todo menos el modo en línea.
 Los mundos también se comparten con un enlace (`...#lvl=...`) que lleva el mundo entero comprimido.
@@ -35,6 +35,16 @@ Los mundos también se comparten con un enlace (`...#lvl=...`) que lleva el mund
 - Sólo el anfitrión puede mandar fotos, listas de jugadores y efectos; de un invitado sólo se acepta el estado de sus propios personajes.
 
 **Lo que todavía se nota con latencia alta:** los demás jugadores se ven atrasados lo que tarda un mensaje en llegar (más unos 20 ms de interpolación con red estable), y los enemigos lo que tarda la foto, y los efectos del mundo sobre tu personaje (rebote, golpe) llegan con ese mismo retraso. Como es cooperativo, el anfitrión confía en la posición que le manda cada invitado.
+
+### Misma Wi-Fi: conexión directa
+
+Si los jugadores están en la **misma red** (por ejemplo, dos celulares en la Wi-Fi de casa), el juego los conecta **directo** entre sí con WebRTC. Los mensajes van de un celular al otro sin pasar por el servidor, así que el retraso es el de la Wi-Fi (unos pocos milisegundos), aunque el servidor esté lejos.
+
+- No hay que hacer nada: se crea o se entra a la sala igual que siempre. El servidor sólo los presenta.
+- En la sala, la tarjeta de cada jugador muestra cómo está conectado: **⚡ Directo**, **🔌 Conectando…** o **🌐 Por servidor**.
+- Si la conexión directa no se logra en 8 segundos, todo sigue por el servidor, como antes. Puede pasar si están en redes distintas, o en Wi-Fi que aíslan a los dispositivos (las de invitados, las de oficina u hotel suelen hacerlo).
+- Por la conexión directa el estado de los personajes y las fotos del mundo viajan por un canal que no reintenta (si se pierde uno, el siguiente ya es más nuevo); lo demás va por un canal confiable.
+- **Opcional, redes distintas:** con `?stun=stun:servidor:puerto` en la dirección del juego también se intenta la conexión directa por internet. Por defecto no se usa ningún servidor externo.
 
 ### Jugar con compañeros
 
@@ -147,7 +157,8 @@ src/
   game/world.js      reglas de la partida (morir, checkpoint, meta, bloques frágiles)
   game/camera.js     cámara compartida que se aleja para encuadrar a todos
   scenes/            menú y partidas, elegir mundo, sala de jugadores, juego y editor
-  net/net.js         conexión al servidor de salas
+  net/net.js         conexión al servidor de salas; usa la conexión directa cuando la hay
+  net/peer.js        conexión directa con otra máquina (WebRTC, misma red)
   net/session.js     sesión de sala: lista de jugadores, estados de invitados, efectos del anfitrión
   net/guest.js       predicción local: el invitado simula a sus personajes
   net/sync.js        foto del mundo (anfitrión → invitados) y cómo aplicarla
