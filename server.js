@@ -33,6 +33,9 @@ const clean = (s, n = 20) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').t
 const send = (c, m) => c.ws.readyState === 1 && c.ws.send(JSON.stringify(m));
 let nextId = 1;
 
+// Quiénes están en la sala: cada cliente lo usa para conectarse directo con los demás (WebRTC)
+const members = room => { const m = { t: 'members', host: room.host.id, ids: [...room.members].map(o => o.id) }; for (const o of room.members) send(o, m); };
+
 function leave(c) {
   const room = c.room;
   if (!room) return;
@@ -41,7 +44,7 @@ function leave(c) {
   if (room.host === c) {                       // si el anfitrión se va, la sala se cierra
     for (const m of room.members) { m.room = null; send(m, { t: 'closed' }); }
     rooms.delete(room.code);
-  } else send(room.host, { t: 'peer-leave', id: c.id });
+  } else { send(room.host, { t: 'peer-leave', id: c.id }); members(room); }
 }
 
 const HANDLERS = {
@@ -51,6 +54,7 @@ const HANDLERS = {
     const room = { code: newCode(), name: clean(m.roomName, 30) || `Sala de ${c.name}`, isPublic: !!m.isPublic, host: c, members: new Set([c]), playing: false };
     rooms.set(room.code, room); c.room = room;
     send(c, { t: 'created', code: room.code, name: room.name, isPublic: room.isPublic });
+    members(room);
   },
   join(c, m) {
     const room = rooms.get(clean(m.code, 5).toUpperCase());
@@ -61,6 +65,7 @@ const HANDLERS = {
     room.members.add(c); c.room = room;
     send(c, { t: 'joined', code: room.code, name: room.name, isPublic: room.isPublic, host: room.host.id });
     send(room.host, { t: 'peer-join', id: c.id, name: c.name });
+    members(room);
   },
   list(c) {
     send(c, { t: 'rooms', rooms: [...rooms.values()].filter(r => r.isPublic && !r.playing && r.members.size < MAX_PER_ROOM)
@@ -68,14 +73,14 @@ const HANDLERS = {
   },
   leave(c) { leave(c); },
   state(c, m) { if (c.room?.host === c) c.room.playing = !!m.playing; },
-  // Reenvío: el anfitrión habla a todos o a uno; los demás hablan al anfitrión o a todos (to: 'all').
+  // Reenvío dentro de la sala: a todos (to: 'all'), a uno (to: id) o, sin destino, al anfitrión.
   // `host` dice si lo mandó el anfitrión: los clientes sólo aceptan órdenes (fotos, lista, efectos) de él.
   relay(c, m) {
     const room = c.room;
     if (!room) return;
-    const isHost = room.host === c, msg = { t: 'relay', from: c.id, host: isHost, data: m.data };
-    if (!isHost && m.to !== 'all') return send(room.host, msg);
-    for (const o of room.members) if (o !== c && (m.to === 'all' || m.to === o.id)) send(o, msg);
+    const msg = { t: 'relay', from: c.id, host: room.host === c, data: m.data };
+    const to = m.to ?? room.host.id;
+    for (const o of room.members) if (o !== c && (to === 'all' || to === o.id)) send(o, msg);
   },
 };
 

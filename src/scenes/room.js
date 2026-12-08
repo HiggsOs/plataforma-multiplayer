@@ -4,6 +4,9 @@ import { Store } from '../core/storage.js';
 import { WORLDS } from '../worlds.js';
 import { DEVICE_NAMES, HELP, cycleChar, anyPressed, handleLocalJoin, drawCards, cardAt } from './joining.js';
 
+// Cómo llegan los mensajes de cada jugador: directo (misma red, sin pasar por el servidor) o por el servidor
+const LINK = { direct: '⚡ Directo', connecting: '🔌 Conectando…', server: '🌐 Por servidor' };
+
 export function RoomScene() {
   let app, s, cards = [], worldSel;
   const leave = () => { s.leave(); app.go('online'); };
@@ -68,7 +71,7 @@ export function RoomScene() {
         s.roster.map(r => ({
           char: r.char, editable: s.isMine(r),
           title: `${r.name}${s.isMine(r) ? ' (tú)' : ''}`.slice(0, 16),
-          sub: s.isMine(r) ? DEVICE_NAMES[r.device] ?? r.device : '🌐 En línea',
+          sub: s.isMine(r) ? DEVICE_NAMES[r.device] ?? r.device : LINK[s.net.linkTo(r.owner)],
         })), 'Esperando jugador…');
     },
   };
