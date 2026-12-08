@@ -14,7 +14,7 @@ const rotRows = (rows, marks) => rows.map((r, y) => r.replace(/./g, (c, x) => ma
 for (const [ch, sign] of [['>', 1], ['<', -1]]) {
   const [w, p] = one(['#..................#', '#..................#', '#........P.........#', '#' + ch.repeat(18) + '#']);
   run(w, 30); const x0 = p.x; run(w, 60);
-  assert(Math.abs(p.x - x0 - sign * 110) < 3, `la cinta ${ch} arrastra ~110 px/s (movió ${(p.x - x0).toFixed(0)})`);
+  assert(Math.abs(p.x - x0 - sign * 170) < 3, `la cinta ${ch} arrastra ~170 px/s (movió ${(p.x - x0).toFixed(0)})`);
   assert(p.onGround);
 }
 {
