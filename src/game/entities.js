@@ -152,6 +152,9 @@ export const ENTITIES = {
 
   drone: {   // patrulla en el aire; si te ve dentro de su cono (y sin paredes en medio) se detiene, apunta y dispara
     RANGE: 7 * T, SLOPE: 0.6,
+    AIM: 0.25,          // s de aviso (ojo parpadeando) antes del primer disparo
+    RELOAD: 0.6,        // s entre disparos mientras te sigue viendo
+    BULLET_SPEED: 420,
     create: (x, y) => ({ ...box(x + 3, y + 8, 26, 16), home: x + 3, dir: -1, state: 'patrol', aim: 0, cd: 0, lost: 0, target: null }),
     sees(e, w, p) {
       const [ex, ey] = center(e), [px, py] = center(p), dx = px - ex, dy = py - ey, D = ENTITIES.drone;
@@ -173,10 +176,10 @@ export const ENTITIES = {
         return;
       }
       if (!seen) return;
-      if ((e.aim += dt) < 0.45 || e.cd > 0) return;   // 0.45 s de aviso antes del primer disparo
+      if ((e.aim += dt) < D.AIM || e.cd > 0) return;   // aviso antes del primer disparo
       const [ex, ey] = center(e), [px, py] = center(seen), d = Math.hypot(px - ex, py - ey);
-      w.add('bullet', ex + e.dir * 14, ey, { vx: (px - ex) / d * 320, vy: (py - ey) / d * 320 });
-      e.cd = 1.1;
+      w.add('bullet', ex + e.dir * 14, ey, { vx: (px - ex) / d * D.BULLET_SPEED, vy: (py - ey) / d * D.BULLET_SPEED });
+      e.cd = D.RELOAD;
     },
     ...ENEMY,
     draw(ctx, e, t) {
@@ -187,7 +190,7 @@ export const ENTITIES = {
       ctx.fillStyle = '#343a40'; ctx.fillRect(e.x, by, e.w, e.h);
       ctx.fillStyle = '#868e96'; const sp = Math.abs(Math.sin(t * 40)) * 9;   // hélices
       ctx.fillRect(e.x + 4 - sp / 2, by - 4, 6 + sp, 2); ctx.fillRect(e.x + e.w - 10 - sp / 2, by - 4, 6 + sp, 2);
-      ctx.fillStyle = alert ? (e.aim < 0.45 && Math.floor(t * 16) % 2 ? '#fff' : '#ff4d4f') : '#69db7c';   // ojo: verde vigilando, rojo atacando
+      ctx.fillStyle = alert ? (e.aim < D.AIM && Math.floor(t * 16) % 2 ? '#fff' : '#ff4d4f') : '#69db7c';   // ojo: verde vigilando, rojo atacando
       ctx.beginPath(); ctx.arc(cx + e.dir * 6, by + e.h / 2, 4, 0, Math.PI * 2); ctx.fill();
       drawFrozen(ctx, e);
     },
