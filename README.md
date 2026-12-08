@@ -37,6 +37,27 @@ Los mundos también se comparten con un enlace (`...#lvl=...`) que lleva el mund
 
 ### Jugar con compañeros
 
+**Con Docker (recomendado para un servidor):** en cualquier máquina con Docker (un VPS, una Raspberry, la PC de la oficina):
+
+```bash
+docker compose up -d --build
+```
+
+o sin compose:
+
+```bash
+docker build -t pmaker .
+docker run -d -p 8000:8000 --restart unless-stopped --name pmaker pmaker
+```
+
+Queda en `http://IP-DEL-SERVIDOR:8000` (abrir el puerto 8000 en el firewall). Para usar otro puerto: `PMAKER_PORT=80 docker compose up -d`. Para actualizar después de cambiar el código, se repite el mismo comando.
+
+Para que tus amigos entren desde internet con un dominio y HTTPS, pon delante un proxy (Caddy, Nginx, Traefik) que reenvíe también los WebSockets de `/ws`. Con Caddy basta con `tu-dominio.com { reverse_proxy localhost:8000 }`. El juego usa `wss://` solo cuando la página está en `https://`.
+
+Las salas viven en memoria: reiniciar el contenedor cierra las salas abiertas. Las partidas guardadas y "Mis mundos" están en el navegador de cada jugador, así que no se pierden.
+
+**Sin Docker:**
+
 - **Misma red (oficina/casa):** uno corre `npm start` y los demás abren `http://IP-DE-ESA-MÁQUINA:8000`.
 - **Por internet:** desplegar este repo en un servicio que corra Node con WebSockets (Render, Railway, Fly.io…), con el comando de inicio `npm start` (usa la variable `PORT`).
 - **Juego en hosting estático + servidor aparte:** abrir el juego con `?server=wss://tu-servidor/ws`. Las invitaciones conservan ese parámetro.
@@ -108,6 +129,7 @@ La rotación se guarda en una segunda grilla (`rot`, dígitos 0-3) que sólo se 
 
 ```
 server.js          servidor: archivos del juego + salas (crear, unirse, lista pública, reenvío de mensajes)
+Dockerfile         imagen para el servidor (compose.yaml para levantarla con un comando)
 src/
   main.js            bucle de paso fijo (60 Hz) + registro de escenas por nombre
   core/input.js      dispositivos → acciones (left, right, down, jump, dash, power, start)
