@@ -237,6 +237,19 @@ console.log('✓ un golpe con poder quita el poder en vez de matar');
   assert.equal(d.state, 'alert', 'el dron ve al jugador en su cono');
   assert(shots >= 1 && dw.deaths >= 1, `y le dispara hasta acertar (disparos: ${shots}, muertes: ${dw.deaths})`);
   console.log('✓ dron: te ve y dispara');
+  // Ritmo: primer disparo al poco de verte y después seguido
+  [dw, d, dp] = drone(['............', '............', '............', '........R...', '.P..........', '############']);
+  dp.invuln = 99;   // que no muera, para contar varios disparos
+  const firstSeen = [], shotAt = [];
+  for (let f = 0; f < 120; f++) {
+    dw.update(1 / 60, { ctrl: () => idle });
+    if (d.state === 'alert' && !firstSeen.length) firstSeen.push(f);
+    for (const e of dw.entities) if (e.type === 'bullet' && !e.counted) { e.counted = true; shotAt.push(f); }
+  }
+  const firstMs = (shotAt[0] - firstSeen[0]) * 1000 / 60;
+  assert(firstMs <= 300, `primer disparo ${firstMs.toFixed(0)} ms después de verte`);
+  assert(shotAt.length >= 3, `dispara seguido mientras te ve (${shotAt.length} en 2 s)`);
+  console.log(`✓ dron: primer disparo a los ${firstMs.toFixed(0)} ms y ${shotAt.length} disparos en 2 s`);
 
   [dw, d] = drone(['............', '............', '.....#......', '.....#..R...', '.P...#......', '############']);
   run(dw, 120, () => idle);
