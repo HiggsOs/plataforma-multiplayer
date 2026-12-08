@@ -161,7 +161,7 @@ src/
 
 ## Camino a celular
 
-1. Ya funciona en el navegador del celular con controles táctiles.
+1. Ya funciona en el navegador del celular con controles táctiles. La cámara encuadra al personaje en la zona que no tapan los botones (se miden de los botones reales de `index.html`); con el celular vertical, donde no queda espacio, usa toda la pantalla.
 2. Para publicarlo en las tiendas: envolverlo con Capacitor (el mismo código, como app nativa).
 3. En línea ya funciona con el servidor de salas; en el celular basta con abrir la URL del servidor.
 # plataforma-multiplayer
