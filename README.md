@@ -122,6 +122,9 @@ El portal (`V` en el editor) invierte la gravedad de quien lo atraviesa: el pers
 - **Sierra fija `z`**: gira en su lugar.
 - **Sierra móvil `Z`**: va y vuelve hasta chocar. Su rotación define la dirección (horizontal o vertical); la flecha roja lo muestra. Las sierras no se pueden pisar ni destruir.
 - **Dron vigilante `R`**: patrulla en el aire. Si te ve dentro de su cono de visión (sin paredes en medio) se detiene, el ojo parpadea en rojo como aviso y dispara hacia ti. No ve hacia atrás ni muy abajo: puedes esconderte detrás de muros o pasar por debajo. Se destruye pisándolo, con dash o con fuego; congelado deja de disparar y sirve de plataforma.
+- **Fantasma `h`**: atraviesa paredes y persigue al jugador más cercano, pero si **alguien lo mira** (de frente y cerca) se queda quieto tapándose la cara. En cooperativo, uno puede vigilarlo mientras los demás avanzan. No se puede pisar: sólo lo deshace el fuego; congelado flota como plataforma.
+- **Topo `m`**: escondido bajo tierra es inofensivo. Cuando te acercas, la tierra tiembla y asoma un rato: ahí se puede pisar, pero de lado hace daño. Si alguien **aplasta** el suelo a su lado mientras está escondido, sale **mareado**: no hace daño y se puede pisar.
+- **Cañón `K`**: bloque sólido que dispara balas lentas hacia donde apunta (gíralo). Sólo dispara si hay alguien cerca. Las balas hacen daño de lado, pero se pueden **pisar para rebotar**; con hielo quedan flotando como plataforma y con fuego se destruyen.
 
 El mundo **1-6 Fábrica** los combina.
 

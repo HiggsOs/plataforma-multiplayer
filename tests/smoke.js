@@ -315,3 +315,63 @@ console.log('✓ un golpe con poder quita el poder en vez de matar');
   assert.equal(weird.extra, undefined, 'sólo se conservan los campos conocidos');
   console.log('✓ partidas: exportar/importar archivo y rechazo de archivos inválidos');
 }
+
+// Fantasma: te persigue sólo si no lo miras
+{
+  const lvl = { name: 'fantasma', rows: ['....................', '....................', '....................', '.h......P...........', '####################'] };
+  const w = new World(lvl, [{ device: 'b', char: 0 }]);
+  const p = w.players[0], g = w.entities.find(e => e.type === 'ghost');
+  p.facing = 1;   // de espaldas al fantasma
+  const x0 = g.x; run(w, 60, () => idle);
+  assert(g.x > x0 + 30 && !g.shy, 'de espaldas, el fantasma se acerca');
+  p.facing = -1;   // lo mira
+  const x1 = g.x; run(w, 60, () => idle);
+  assert(g.shy && g.x === x1, 'mirándolo, el fantasma se queda quieto');
+  Object.assign(p, { invuln: 0, vy: 400 });   // cae encima: no se puede pisar
+  Object.assign(g, { x: p.x, y: p.y + p.h - 4 });
+  w.update(1 / 60, { ctrl: () => idle });
+  assert(p.dead && w.entities.includes(g), 'el fantasma no se puede pisar: hace daño');
+  console.log('✓ fantasma: persigue de espaldas, se detiene si lo miras, no se puede pisar');
+}
+
+// Topo: asoma cuando te acercas; aplastar a su lado lo saca mareado
+{
+  const lvl = { name: 'topo', rows: ['......................', '......................', '......................', '......................', '..P...........m.......', '######################'] };
+  const w = new World(lvl, [{ device: 'b', char: 1 }]);   // Bola: tiene aplastar
+  const p = w.players[0], m = w.entities.find(e => e.type === 'mole');
+  run(w, 60, () => idle);
+  assert.equal(m.state, 'hidden', 'lejos, el topo sigue escondido');
+  Object.assign(p, { invuln: 0 });
+  w.add('iceball', m.x - 20, m.y + 10, { dir: 1 }); run(w, 10, () => idle);
+  assert(!(m.frozen > 0) && w.entities.includes(m), 'escondido, los proyectiles no lo tocan');
+  Object.assign(p, { x: m.x - 2.2 * 32, y: m.y - 3 * 32, vx: 0, vy: 0 });
+  run(w, 2, () => idle); run(w, 1, () => ({ held: {}, pressed: { down: true } })); run(w, 30, () => idle);
+  assert.equal(m.state, 'stunned', 'aplastar al lado lo saca mareado');
+  assert(!p.dead, 'mareado no hace daño');
+  Object.assign(p, { x: m.x + 2, y: m.y - 40, vx: 0, vy: 0, invuln: 0 }); run(w, 20, () => idle);
+  assert(!w.entities.includes(m) && !p.dead, 'mareado se puede pisar');
+
+  const w2 = new World(lvl, [{ device: 'b', char: 0 }]);
+  const q = w2.players[0], m2 = w2.entities.find(e => e.type === 'mole');
+  Object.assign(q, { x: m2.x - 2 * 32 });
+  run(w2, 10, () => idle); assert.equal(m2.state, 'warn', 'cerca, la tierra tiembla antes de salir');
+  run(w2, 30, () => idle); assert.equal(m2.state, 'up', 'después del aviso, asoma');
+  run(w2, 120, () => idle); assert.notEqual(m2.state, 'up', 'después de un rato se vuelve a esconder');
+  console.log('✓ topo: asoma al acercarte, aplastar lo saca mareado y se puede pisar');
+}
+
+// Cañón: bloque sólido que dispara hacia donde apunta; sus balas se pueden pisar
+{
+  const lvl = { name: 'cañón', rows: ['....................', '....................', '....................', '.P.K................', '####################'],
+    rot: ['....................', '....................', '....................', '...1................', '....................'].map(r => r.replace(/\./g, '0')) };
+  const w = new World(lvl, [{ device: 'b', char: 0 }]);
+  assert(w.level.def(3, 3).solid, 'el cañón queda como bloque sólido');
+  run(w, 70, () => idle);
+  const ball = w.entities.find(e => e.type === 'cannonball');
+  assert(ball && ball.vx > 0 && ball.vy === 0, 'girado a la derecha, dispara hacia la derecha');
+  assert.equal(w.entities.filter(e => e.type === 'cannonball').length, 1, 'una bala por recarga');
+  const p = w.players[0];
+  Object.assign(p, { x: ball.x, y: ball.y - 40, vx: 0, vy: 0, invuln: 0 }); run(w, 20, () => ({ held: {}, pressed: {} }));
+  assert(!p.dead && !w.entities.includes(ball), 'la bala se puede pisar');
+  console.log('✓ cañón: sólido, dispara hacia donde apunta y sus balas se pueden pisar');
+}
