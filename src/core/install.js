@@ -16,6 +16,17 @@ export const install = {
   },
 };
 
+// Instalada en un celular: pantalla completa y horizontal al primer toque (y de nuevo si se pierde,
+// por ejemplo al volver de otra app). Se pide desde el juego y no en el manifest porque algunos Android
+// (Xiaomi) cierran la app al abrirla si el manifest fuerza pantalla completa u orientación.
+const touch = () => matchMedia('(pointer: coarse)').matches;
+addEventListener('pointerdown', () => {
+  if (!install.standalone || !touch() || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+    .then(() => screen.orientation?.lock?.('landscape'))
+    .catch(() => { /* el sistema no lo permite: se juega igual */ });
+}, { capture: true });
+
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; install.onChange?.(); });
 addEventListener('appinstalled', () => { deferred = null; install.onChange?.(); });
 
