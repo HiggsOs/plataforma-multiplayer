@@ -21,7 +21,7 @@ export function connect(url = serverUrl(), WS = globalThis.WebSocket) {
     ws.onmessage = e => {
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m.t === 'welcome') { net.id = m.id; return resolve(net); }
-      if (m.t === 'relay') return m.data?.k && emit('@' + m.data.k, m.data, m.from);
+      if (m.t === 'relay') return m.data?.k && emit('@' + m.data.k, m.data, m.from, !!m.host);
       emit(m.t, m);
     };
     ws.onerror = () => reject(new Error('No se pudo conectar al servidor de salas'));

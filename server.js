@@ -66,12 +66,14 @@ const HANDLERS = {
   },
   leave(c) { leave(c); },
   state(c, m) { if (c.room?.host === c) c.room.playing = !!m.playing; },
-  // Reenvío: el anfitrión habla a todos o a uno; los demás sólo le hablan al anfitrión.
+  // Reenvío: el anfitrión habla a todos o a uno; los demás hablan al anfitrión o a todos (to: 'all').
+  // `host` dice si lo mandó el anfitrión: los clientes sólo aceptan órdenes (fotos, lista, efectos) de él.
   relay(c, m) {
     const room = c.room;
     if (!room) return;
-    if (room.host !== c) return send(room.host, { t: 'relay', from: c.id, data: m.data });
-    for (const o of room.members) if (o !== c && (m.to === 'all' || m.to === o.id)) send(o, { t: 'relay', from: c.id, data: m.data });
+    const isHost = room.host === c, msg = { t: 'relay', from: c.id, host: isHost, data: m.data };
+    if (!isHost && m.to !== 'all') return send(room.host, msg);
+    for (const o of room.members) if (o !== c && (m.to === 'all' || m.to === o.id)) send(o, msg);
   },
 };
 

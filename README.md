@@ -27,13 +27,14 @@ Los mundos también se comparten con un enlace (`...#lvl=...`) que lleva el mund
 
 **Cómo funciona (con predicción local):**
 
-- Cada máquina **simula a sus propios personajes**, así que los controles responden al instante, haya la latencia que haya. Cada paso le envía al anfitrión el estado de sus personajes.
+- Cada máquina **simula a sus propios personajes**, así que los controles responden al instante, haya la latencia que haya. Cada paso envía el estado de sus personajes **directo a todos** (anfitrión y demás invitados), así cada uno ve a los otros con un solo viaje por la red, sin esperar a la foto del anfitrión.
 - El anfitrión simula **todo lo demás**: enemigos, monedas, poderes, orbes, portales, checkpoints y la meta. Manda una "foto" del mundo unas 30 veces por segundo.
 - Cuando el mundo afecta al personaje de un invitado (rebotar al pisar un enemigo, recibir un golpe, tomar un poder u orbe, cruzar un portal), el anfitrión le manda ese efecto y la máquina del invitado lo aplica.
 - Los disparos de poder los crea el anfitrión, así todos ven el mismo proyectil.
-- **Interpolación:** las fotos y los estados llegan a saltos (30 por segundo, o a tirones por la red). Los demás jugadores y los enemigos se dibujan un poquito en el pasado (100 ms en el invitado, 60 ms en el anfitrión), mezclando entre las dos últimas posiciones recibidas, así se mueven suaves. Sólo afecta al dibujo: la física usa la posición real. Los saltos grandes (reaparecer, portal) se dibujan al instante en vez de deslizarse.
+- **Interpolación:** los estados llegan a saltos o a tirones. Los demás jugadores y los enemigos se dibujan un poquito en el pasado, mezclando entre las posiciones recibidas, así se mueven suaves. Cada mensaje lleva la hora en que se envió, así que los tirones de la red no se notan, y ese "poquito" se ajusta solo según lo estable que esté la red: con red estable son unos 20 ms; con una red irregular sube lo justo para que siga viéndose suave. Sólo afecta al dibujo: la física usa la posición real. Los saltos grandes (reaparecer, portal) se dibujan al instante.
+- Sólo el anfitrión puede mandar fotos, listas de jugadores y efectos; de un invitado sólo se acepta el estado de sus propios personajes.
 
-**Lo que todavía se nota con latencia alta:** los enemigos y los demás jugadores se ven con un poco de retraso (lo que tarda la foto en llegar, más el de la interpolación), y los efectos del mundo sobre tu personaje (rebote, golpe) llegan con ese mismo retraso. Como es cooperativo, el anfitrión confía en la posición que le manda cada invitado.
+**Lo que todavía se nota con latencia alta:** los demás jugadores se ven atrasados lo que tarda un mensaje en llegar (más unos 20 ms de interpolación con red estable), y los enemigos lo que tarda la foto, y los efectos del mundo sobre tu personaje (rebote, golpe) llegan con ese mismo retraso. Como es cooperativo, el anfitrión confía en la posición que le manda cada invitado.
 
 ### Jugar con compañeros
 

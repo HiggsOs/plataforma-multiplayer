@@ -15,6 +15,7 @@ export function NetClientScene({ levels, index }) {
       app.input.showTouch(true);
       s.ui = {
         snap: d => g.snap(d),
+        me: d => g.me(d),
         patch: d => g.patch(d),
         load: d => load(d.index),
         lobby: () => app.go('room'),
