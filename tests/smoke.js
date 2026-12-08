@@ -285,6 +285,8 @@ console.log('✓ un golpe con poder quita el poder en vez de matar');
   // Completar el 1-1 de verdad, con el resultado que entrega el juego
   const w = new World(WORLDS[0], [{ device: 'b', char: 0 }]);
   let stats = null; w.onWin = s => { stats = s; };
+  const goal = w.entities.find(e => e.type === 'goal');   // el 1-1 es largo: se empieza cerca de la meta
+  Object.assign(w.players[0], { x: goal.x - 4 * 32, y: goal.y });
   for (let f = 0; f < 60 * 30 && !stats; f++) w.update(1 / 60, fakeInput(f));
   assert(stats && typeof stats.time === 'number', 'el juego entrega estadísticas numéricas al ganar');
   recordClear(save, WORLDS[0].name, stats);
@@ -293,8 +295,8 @@ console.log('✓ un golpe con poder quita el poder en vez de matar');
   // Repetir peor no borra el récord; repetir mejor lo mejora
   recordClear(save, WORLDS[0].name, { time: stats.time + 50, coins: 0, total: stats.total, deaths: 99 });
   assert.deepEqual(save.cleared[WORLDS[0].name], { time: stats.time, coins: stats.coins, deaths: stats.deaths, total: stats.total });
-  recordClear(save, WORLDS[0].name, { time: 1, coins: stats.total, total: stats.total, deaths: 0 });
-  assert.equal(save.cleared[WORLDS[0].name].time, 1);
+  recordClear(save, WORLDS[0].name, { time: stats.time / 2, coins: stats.total, total: stats.total, deaths: 0 });
+  assert.equal(save.cleared[WORLDS[0].name].time, stats.time / 2);
 
   // Guardar en una ranura y cargarla
   Saves.put(1, save);

@@ -108,8 +108,8 @@ export const TILES = {
     ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 3; ctx.beginPath();
     ctx.moveTo(x + 8, y + 12); ctx.lineTo(x + 24, y + 16); ctx.lineTo(x + 8, y + 19); ctx.lineTo(x + 24, y + 22); ctx.stroke(); ctx.lineWidth = 1;
   } },
-  '>': { name: 'Cinta transportadora → (arrastra a quien está encima)', solid: true, conveyor: 110, draw: belt(1) },
-  '<': { name: 'Cinta transportadora ← (arrastra a quien está encima)', solid: true, conveyor: -110, draw: belt(-1) },
+  '>': { name: 'Cinta transportadora → (arrastra a quien está encima)', solid: true, conveyor: 170, draw: belt(1) },
+  '<': { name: 'Cinta transportadora ← (arrastra a quien está encima)', solid: true, conveyor: -170, draw: belt(-1) },
   '!': { name: 'Interruptor (golpéalo con la cabeza: alterna bloques rojos y azules)', solid: true, switch: true, onHit: hitSwitch, draw: switchBlock(false) },
   'r': { name: 'Bloque rojo (sólido al empezar; el interruptor lo apaga)', solid: true, color: 'r', draw: colorBlock('r', true) },
   'b': { name: 'Bloque azul (aparece al activar el interruptor)', color: 'b', draw: colorBlock('b', false) },
@@ -132,7 +132,8 @@ export const TILES = {
   } },
   // Tiles que en juego se convierten en entidades (ver entities.js)
   'o': { name: 'Moneda', entity: 'coin' },
-  'e': { name: 'Enemigo caminante', entity: 'walker' },
+  'e': { name: 'Enemigo caminante (empieza hacia la izquierda)', entity: 'walker' },
+  'E': { name: 'Enemigo caminante → (empieza hacia la derecha)', entity: 'walker', dir: 1 },
   'D': { name: 'Orbe: doble salto', entity: 'orb', ability: 'doubleJump' },
   'W': { name: 'Orbe: salto de pared', entity: 'orb', ability: 'wallJump' },
   'F': { name: 'Poder: fuego (dispara bolas de fuego)', entity: 'powerup', power: 'fire' },

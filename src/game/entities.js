@@ -102,7 +102,7 @@ export const ENTITIES = {
   },
 
   walker: {
-    create: (x, y) => ({ ...box(x + 3, y + 8, 26, 24), vx: 0, vy: 0, dir: -1, gravity: 2000, maxFall: 900 }),
+    create: (x, y, def) => ({ ...box(x + 3, y + 8, 26, 24), vx: 0, vy: 0, dir: def?.dir ?? -1, gravity: 2000, maxFall: 900 }),
     update(e, w, dt) {
       if (e.frozen > 0) { e.frozen -= dt; e.vx = 0; return moveBody(e, w, dt); }
       e.vx = e.dir * 70;
