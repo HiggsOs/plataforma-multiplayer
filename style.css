@@ -38,3 +38,4 @@ h3 { font-size: 15px; margin-top: 6px; opacity: .85; }
 #touch.show { display: block; }
 #touch button { position: absolute; pointer-events: auto; width: 76px; height: 76px; border-radius: 50%;
   background: #ffffff26; font-size: 28px; touch-action: none; }
+[hidden] { display: none !important; }

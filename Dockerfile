@@ -11,8 +11,9 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 # Sólo lo que el servidor sirve (las pruebas y node_modules locales quedan fuera, ver .dockerignore)
-COPY server.js index.html style.css ./
+COPY server.js index.html style.css manifest.webmanifest sw.js ./
 COPY src ./src
+COPY icons ./icons
 
 USER node
 EXPOSE 8000

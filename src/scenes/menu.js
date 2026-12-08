@@ -3,11 +3,15 @@ import { Store, shareLink } from '../core/storage.js';
 import { Saves, newSave, parseSave, clearedCount, bestCoins } from '../core/saves.js';
 import { WORLDS } from '../worlds.js';
 import { drawMenuBackground } from '../game/render.js';
+import { install } from '../core/install.js';
 
 export function MenuScene({ shared, view } = {}) {
   let app, t = 0;
   const play = (levels, back = () => app.go('menu', { shared })) => app.go('lobby', { levels, back });
 
+  const installApp = async () => {
+    if (await install.prompt() === 'ios') toast('En Safari: botón Compartir ⬆ → “Agregar a inicio”', 5000);
+  };
   const main = () => app.ui(panel(
     h('h1', {}, 'PMaker'),
     h('p', { className: 'hint' }, 'Plataformas cooperativas · 1 a 4 jugadores'),
@@ -16,7 +20,16 @@ export function MenuScene({ shared, view } = {}) {
     btn('🛠 Crear mundo', () => app.go('editor')),
     btn('📂 Mis mundos', mine),
     shared && btn(`🔗 Mundo compartido: “${shared.name}”`, sharedView),
+    installBtn(),
   ));
+  // El aviso de "se puede instalar" puede llegar con el menú ya abierto: el botón aparece solo
+  const installBtn = () => {
+    const b = btn('📲 Instalar app', installApp);
+    const sync = () => { b.hidden = !install.available; };
+    install.onChange = () => b.isConnected && sync();
+    sync();
+    return b;
+  };
 
   const mine = () => {
     const list = Store.all();

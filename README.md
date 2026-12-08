@@ -137,6 +137,7 @@ src/
   core/saves.js      partidas: ranuras, desbloqueo de mundos y récords
   core/storage.js    localStorage + codificar mundos en el enlace (deflate + base64url)
   core/dom.js        mini h() para la interfaz
+  core/install.js    app instalable: service worker + botón Instalar (con manifest.webmanifest y sw.js)
   game/tiles.js      REGISTRO de tiles: propiedades + comportamiento (onStand) + dibujo
   game/entities.js   REGISTRO de entidades: create / update / touch / draw
   game/powers.js     REGISTRO de poderes recogibles (fuego, hielo, luna)
@@ -159,6 +160,16 @@ src/
 - **Habilidad nueva:** una entrada en `ABILITIES`, que después se agrega a un personaje o a un orbe.
 - **Personaje nuevo:** un objeto en `CHARACTERS`.
 - El renderizado está separado de la lógica, así que se puede cambiar por Three.js, PixiJS o sprites sin tocar la física.
+
+## App instalable
+
+PMaker se puede instalar como app (PWA): queda con su ícono en el inicio, abre a pantalla completa en horizontal y **funciona sin internet** (todo menos el modo en línea).
+
+- **Android / Chrome / Edge:** botón **📲 Instalar app** en el menú (o "Instalar" en la barra de direcciones).
+- **iPhone / iPad (Safari):** Compartir ⬆ → "Agregar a inicio" (el botón del menú lo explica).
+- Requiere **HTTPS** (o `localhost`). Con Docker, pon el servidor detrás de un proxy con HTTPS (ver arriba); por `http://IP:8000` el juego anda pero no se puede instalar.
+
+Archivos: `manifest.webmanifest` (nombre, colores, íconos), `sw.js` (service worker: red primero y, sin conexión, la última versión guardada) y `src/core/install.js` (registro y botón). Los íconos se generan con `node scripts/make-icons.js`. Si cambias el dibujo, vuelve a correrlo.
 
 ## Camino a celular
 
