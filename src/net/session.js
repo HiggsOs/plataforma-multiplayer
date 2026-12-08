@@ -1,5 +1,6 @@
 // Sesión de sala en línea, con predicción local:
-//  - Cada máquina simula SUS personajes (los controles responden al instante) y envía su estado al anfitrión.
+//  - Cada máquina simula SUS personajes (los controles responden al instante) y envía su estado a TODOS
+//    (directo, sin esperar a la foto del anfitrión: así cada uno ve a los demás con un solo viaje por la red).
 //  - El anfitrión simula el resto del mundo (enemigos, monedas, poderes, portales, meta) y manda fotos a todos.
 //  - Si el mundo afecta al personaje de un invitado (pisar enemigo, golpe, poder, orbe, portal), el anfitrión
 //    le manda un "patch" y la máquina del invitado lo aplica.
@@ -9,13 +10,11 @@ import { POWERS } from '../game/powers.js';
 import { takeSnapshot } from './sync.js';
 import { Interpolator } from './interp.js';
 
-// Los invitados mandan su estado cada paso (~60/s) pero llega a tirones: 60 ms de retraso visual lo absorbe
-export const HOST_DELAY = 0.06;
-
 const MAX_PLAYERS = 4;
 // Estado del personaje que manda el invitado (lo que su máquina simula)
 export const OWN_FIELDS = ['x', 'y', 'vx', 'vy', 'facing', 'squash', 'dead', 'invuln', 'power', 'gdir', 'onGround', 'gliding', 'dashing', 'pounding', 'prevBottom', 'prevTop'];
 const NO_INPUT = { held: {}, pressed: {} };
+const validState = d => Array.isArray(d.s) && d.s.length === OWN_FIELDS.length && Number.isFinite(d.s[0]) && Number.isFinite(d.s[1]) && Number.isFinite(d.ts);
 
 export class RoomSession {
   constructor(app, net, { code, name, isPublic, isHost, playerName }) {
@@ -47,7 +46,9 @@ export class RoomSession {
       });
       const owns = (d, from) => this.world && this.roster[d.slot]?.owner === from && this.world.players[d.slot];
       net.onMsg('me', (d, from) => {   // estado del personaje de un invitado: sólo de los suyos
-        if (owns(d, from) && Array.isArray(d.s) && d.s.length === OWN_FIELDS.length) this.remoteState.set(d.slot, d.s);
+        if (!owns(d, from) || !validState(d)) return;
+        this.remoteState.set(d.slot, d.s);
+        this.interp?.push(d.slot, d.s[0], d.s[1], this.world.t, d.ts, from);
       });
       net.onMsg('shoot', (d, from) => {   // el invitado usó su poder: el proyectil lo crea el anfitrión
         const p = owns(d, from), pw = POWERS[p?.power];
@@ -55,9 +56,16 @@ export class RoomSession {
         this.world.add(pw.shoot, p.x + p.w / 2 + p.facing * 12, p.y + p.h / 2, { dir: p.facing, owner: p });
       });
     } else {
-      net.onMsg('roster', d => { this.roster = d.roster; emit('roster'); });
-      net.onMsg('start', d => { this.roster = d.roster; emit('start', d); });
-      for (const k of ['load', 'snap', 'lobby', 'patch']) net.onMsg(k, d => emit(k, d));
+      // Órdenes: sólo del anfitrión (el servidor marca quién lo mandó)
+      const fromHost = (k, fn) => net.onMsg(k, (d, from, host) => host && fn(d));
+      fromHost('roster', d => { this.roster = d.roster; emit('roster'); });
+      fromHost('start', d => { this.roster = d.roster; emit('start', d); });
+      for (const k of ['load', 'snap', 'lobby', 'patch']) fromHost(k, d => emit(k, d));
+      // Estado de los personajes de los demás (anfitrión u otro invitado), directo de quien los simula
+      net.onMsg('me', (d, from) => {
+        const r = this.roster[d?.slot];
+        if (r && r.owner === from && !this.isMine(r) && validState(d)) emit('me', d);
+      });
     }
   }
 
@@ -96,7 +104,7 @@ export class RoomSession {
         step: () => this.applyRemoteStates(),
       },
       onLoad: (i, w) => {
-        this.world = w; w.fx = []; this.remoteState.clear(); this.interp = new Interpolator(HOST_DELAY);
+        this.world = w; w.fx = []; this.remoteState.clear(); this.interp = new Interpolator();
         const tell = (p, patch) => this.net.to(this.roster[p.slot].owner, { k: 'patch', slot: p.slot, patch });
         w.onRemotePatch = tell;
         w.onRemoteHurt = (p, force) => tell(p, { hurt: force ? 2 : 1 });
@@ -104,6 +112,7 @@ export class RoomSession {
       },
       afterTick: w => {
         this.interp.smooth(w.players.filter(p => p.remote), p => p.slot, w.t);   // invitados: dibujados suaves
+        this.sendState(w);                                                       // mis personajes: a todos, cada paso
         if (++this.frame % 2 === 0) this.net.to('all', takeSnapshot(w));
       },
       back: () => this.backToRoom(),
@@ -120,7 +129,6 @@ export class RoomSession {
       const wasDead = p.dead;
       OWN_FIELDS.forEach((f, i) => { p[f] = vals[i]; });
       if (!wasDead && p.dead) { w.deaths++; w.burst(p.x + p.w / 2, p.y + p.h / 2, p.color, 16); }   // murió en su máquina
-      this.interp.push(slot, w.t, p.x, p.y);
     }
     this.remoteState.clear();
   }
@@ -134,11 +142,12 @@ export class RoomSession {
     this.app.go('room');
   }
 
-  // (invitado) envía el estado de mis personajes (cada paso)
+  // Envía a todos el estado de mis personajes (cada paso), con la hora para interpolar
   sendState(world) {
+    const ts = Math.round(world.t * 1000) / 1000;
     for (const r of this.roster) {
       const p = this.isMine(r) && world.players[r.slot];
-      if (p) this.net.toHost({ k: 'me', slot: r.slot, s: OWN_FIELDS.map(f => typeof p[f] === 'number' ? Math.round(p[f] * 100) / 100 : p[f]) });
+      if (p) this.net.to('all', { k: 'me', slot: r.slot, ts, s: OWN_FIELDS.map(f => typeof p[f] === 'number' ? Math.round(p[f] * 100) / 100 : p[f]) });
     }
   }
 

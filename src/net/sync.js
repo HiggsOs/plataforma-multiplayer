@@ -12,6 +12,7 @@ function flat(e) {
 export function takeSnapshot(w) {
   return {
     k: 'snap',
+    ts: Math.round(w.t * 1000) / 1000,   // hora del anfitrión: para interpolar según cuándo se envió
     p: w.players.map(p => PF.map(f => num(p[f]))),
     e: w.entities.map(flat),
     cr: [...w.crumbles.values()].map(c => [c.tx, c.ty, c.broken ? 1 : 0]),

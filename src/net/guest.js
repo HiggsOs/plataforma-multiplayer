@@ -4,16 +4,16 @@ import { World } from '../game/world.js';
 import { updatePlayer } from '../game/player.js';
 import { applySnapshot } from './sync.js';
 import { Interpolator } from './interp.js';
-
-// Las fotos llegan ~30 veces por segundo: dibujamos 100 ms en el pasado para tener siempre 2-3 muestras entre las que mezclar
-export const GUEST_DELAY = 0.1;
+import { OWN_FIELDS } from './session.js';
 
 export function createGuestWorld(session, level) {
   const world = new World(level, session.roster);
   const own = session.roster.filter(r => session.isMine(r));
   const ownSlots = new Set(own.map(r => r.slot));
   const others = world.players.filter(p => !ownSlots.has(p.slot));
-  const playersI = new Interpolator(GUEST_DELAY), entitiesI = new Interpolator(GUEST_DELAY);
+  const direct = new Set();   // personajes ajenos cuyo estado llega directo de su máquina ('me'): la foto no los toca
+  const skip = new Set(ownSlots);
+  const playersI = new Interpolator(), entitiesI = new Interpolator();
   const smooth = () => {   // mis personajes no: esos se simulan aquí y ya son suaves
     playersI.smooth(others, p => p.slot, world.t);
     entitiesI.smooth(world.entities, e => e.id, world.t);
@@ -33,10 +33,18 @@ export function createGuestWorld(session, level) {
       smooth();
     },
     snap(d) {
-      applySnapshot(world, d, ownSlots);
-      for (const p of others) playersI.push(p.slot, world.t, p.x, p.y);
-      for (const e of world.entities) entitiesI.push(e.id, world.t, e.x, e.y);
+      applySnapshot(world, d, skip);
+      for (const p of others) if (!direct.has(p.slot)) playersI.push(p.slot, p.x, p.y, world.t, d.ts, 'host');
+      for (const e of world.entities) entitiesI.push(e.id, e.x, e.y, world.t, d.ts, 'host');
       smooth();   // las entidades llegan como objetos nuevos: darles su posición suavizada antes de dibujar
+    },
+    // Estado de otro personaje, directo de la máquina que lo simula (ya validado por la sesión)
+    me({ slot, ts, s }, from) {
+      const p = world.players[slot];
+      if (!p || ownSlots.has(slot)) return;
+      direct.add(slot); skip.add(slot);
+      OWN_FIELDS.forEach((f, i) => { p[f] = s[i]; });
+      playersI.push(slot, p.x, p.y, world.t, ts, 'p' + slot);
     },
     patch({ slot, patch }) {
       const p = ownSlots.has(slot) && world.players[slot];
