@@ -121,6 +121,7 @@ El portal (`V` en el editor) invierte la gravedad de quien lo atraviesa: el pers
 - **Pinchos `^`**: girables (suelo, techo, paredes).
 - **Sierra fija `z`**: gira en su lugar.
 - **Sierra móvil `Z`**: va y vuelve hasta chocar. Su rotación define la dirección (horizontal o vertical); la flecha roja lo muestra. Las sierras no se pueden pisar ni destruir.
+- **Plataforma móvil `M`**: va y vuelve en la dirección de su rotación (la flecha la muestra) entre los bloques sólidos que encuentra; subiendo deja una fila libre bajo el techo para quien va encima. Varias `M` seguidas en la misma fila forman una plataforma más larga. Se pisa desde arriba (desde abajo con gravedad invertida), se atraviesa desde los lados y lleva a quien va parado encima. En línea, cada máquina la calcula con un reloj que sigue al del anfitrión, así quien va encima no tiembla aunque haya latencia.
 - **Dron vigilante `R`**: patrulla en el aire. Si te ve dentro de su cono de visión (sin paredes en medio) se detiene, el ojo parpadea en rojo como aviso y dispara hacia ti. No ve hacia atrás ni muy abajo: puedes esconderte detrás de muros o pasar por debajo. Se destruye pisándolo, con dash o con fuego; congelado deja de disparar y sirve de plataforma.
 
 El mundo **1-6 Fábrica** los combina.

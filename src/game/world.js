@@ -23,10 +23,14 @@ export class World {
       const def = TILES[ch];
       if (!def) return;
       if (def.spawn) this.spawn ??= { x: tx * T + T / 2, y: (ty + 1) * T };
-      else if (def.entity) this.entities.push({ type: def.entity, id: this.nextId++, ...ENTITIES[def.entity].create(tx * T, ty * T, def, rot) });
-      else return;
+      else if (def.entity) {
+        const E = ENTITIES[def.entity], prev = this.entities.at(-1);
+        if (!(E.join && prev?.type === def.entity && E.join(prev, tx * T, ty * T, rot)))   // p. ej. plataformas móviles seguidas
+          this.entities.push({ type: def.entity, id: this.nextId++, ...E.create(tx * T, ty * T, def, rot) });
+      } else return;
       this.level.set(tx, ty, '.');
     });
+    this.entities.forEach(e => ENTITIES[e.type].init?.(e, this));   // con el nivel ya limpio (p. ej. recorrido de plataformas)
     this.spawn ??= { x: T * 2.5, y: T * 2 };
     this.coinsTotal = this.entities.filter(e => e.type === 'coin').length;
 
@@ -82,6 +86,9 @@ export class World {
     for (let tx = Math.floor(p.x / T); tx <= Math.floor((p.x + p.w - 0.001) / T); tx++) this.level.def(tx, ty).onStand?.(this, tx, ty, p);
   }
 
+  // Cuerpos sobre los que se puede parar: jugadores, enemigos congelados y plataformas móviles
+  bodies() { return [...this.players, ...this.entities.filter(e => e.frozen > 0 || ENTITIES[e.type].platform)]; }
+
   say(text) { this.msg = { text, until: this.t + 2 }; }
 
   update(dt, input) {
@@ -94,7 +101,7 @@ export class World {
 
     if (this.state === 'play') {
       this.time += dt;
-      this.platforms = [...this.players, ...this.entities.filter(e => e.frozen > 0)];  // se puede pisar a jugadores y enemigos congelados
+      this.platforms = this.bodies();
       const remote = this.players.filter(p => p.remote && !p.gone);
       const before = remote.map(p => HOST_FIELDS.map(f => p[f]));
       for (const p of this.players) {

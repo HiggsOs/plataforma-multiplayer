@@ -1,7 +1,7 @@
 // Registro de entidades. Cada tipo: create(x, y, tileDef, rot), update?(e, world, dt), touch?(e, player, world), draw(ctx, e, t)
 // Enemigos: además hit(e, world, 'fire'|'ice') para recibir proyectiles.
-import { T } from './tiles.js';
-import { moveBody, overlap } from './physics.js';
+import { T, plank } from './tiles.js';
+import { moveBody, overlap, nudge } from './physics.js';
 import { POWERS } from './powers.js';
 import { setOrbAbility, ABILITIES } from './abilities.js';
 
@@ -119,6 +119,62 @@ export const ENTITIES = {
       ctx.fillStyle = '#fff'; ctx.fillRect(ex - 8, e.y + 6, 6, 6); ctx.fillRect(ex + 2, e.y + 6, 6, 6);
       ctx.fillStyle = '#000'; ctx.fillRect(ex - 6 + e.dir * 2, e.y + 8, 3, 3); ctx.fillRect(ex + 4 + e.dir * 2, e.y + 8, 3, 3);
       drawFrozen(ctx, e);
+    },
+  },
+
+  // Plataforma móvil: se puede pisar desde arriba (y desde abajo con gravedad invertida) y lleva a quien va encima.
+  // Va y vuelve en la dirección de su rotación entre los bloques sólidos que encuentra. Su posición es una función
+  // del tiempo (at), así cada máquina en línea la calcula igual sin esperar a las fotos del anfitrión.
+  mover: {
+    SPEED: 70, H: 12, platform: true,
+    create: (x, y, def, rot = 0) => ({ ...box(x, y, T, 12), ox: x, oy: y, dir: [...DIRS[rot]], back: 0, fwd: 0, rot }),
+    join(e, x, y, rot) { return e.rot === rot && e.oy === y && e.ox + e.w === x && (e.w += T, true); },   // M seguidas: una más larga
+    init(e, w) {   // recorrido: cuánto puede avanzar y retroceder hasta un bloque sólido
+      const L = w.level, tx0 = e.ox / T, ty = e.oy / T, n = e.w / T, [dx, dy] = e.dir;
+      const free = (s) => {   // cuántos tiles libres hay en el sentido s (1 adelante, -1 atrás)
+        let k = 0;
+        for (;;) {
+          const i = k + 1;
+          const cells = dx ? [[s * dx > 0 ? tx0 + n - 1 + i : tx0 - i, ty]] : Array.from({ length: n }, (_, j) => [tx0 + j, ty + s * dy * i]);
+          if (cells.some(([x, y]) => L.def(x, y).solid)) return [k, true];
+          if (!dx && (cells[0][1] < 0 || cells[0][1] >= L.h)) return [k, false];   // borde del mundo (arriba o abajo)
+          k++;
+        }
+      };
+      const reach = s => {   // en píxeles; subiendo deja una fila libre para quien va encima; bajando apoya en el bloque
+        const [k, wall] = free(s), up = dy * s < 0, down = dy * s > 0;
+        return up ? Math.max(0, k - 1) * T : down && wall ? (k + 1) * T - e.h : k * T;
+      };
+      e.fwd = reach(1); e.back = reach(-1);
+    },
+    at(e, time) {   // posición en el instante time (va y vuelve: empieza avanzando desde su lugar)
+      const len = e.fwd + e.back;
+      let s = 0;
+      if (len > 0) { const u = (time * ENTITIES.mover.SPEED + e.back) % (2 * len); s = (u < len ? u : 2 * len - u) - e.back; }
+      e.x = e.ox + e.dir[0] * s; e.y = e.oy + e.dir[1] * s;
+    },
+    // Mueve la plataforma a su posición en `time` y lleva con ella a los cuerpos de `riders` que están parados encima
+    move(e, w, time, riders) {
+      const x0 = e.x, y0 = e.y;
+      ENTITIES.mover.at(e, time);
+      const dx = e.x - x0, dy = e.y - y0;
+      e.vx = dx; e.vy = dy;
+      if (!dx && !dy) return;
+      for (const p of riders) {
+        if (p.dead || !p.onGround || p.standOn !== e.id) continue;
+        nudge(p, w.level, dx, 0);
+        const g = p.gdir ?? 1, y = g > 0 ? e.y - p.h : e.y + e.h;
+        nudge(p, w.level, 0, y - p.y);
+      }
+    },
+    update(e, w) { ENTITIES.mover.move(e, w, w.time, w.players.filter(p => !p.remote)); },   // los invitados se llevan en su máquina
+    draw(ctx, e) {
+      plank(ctx, e.x, e.y, e.w);
+      const d = e.dir[0] ? Math.sign(e.vx) * e.dir[0] : Math.sign(e.vy) * e.dir[1];
+      if (!d) return;
+      const [dx, dy] = e.dir.map(v => v * d), cx = e.x + e.w / 2, cy = e.y + 6;   // flechita: hacia dónde va ahora
+      ctx.fillStyle = '#edf2ff'; ctx.beginPath();
+      ctx.moveTo(cx + dx * 5, cy + dy * 5); ctx.lineTo(cx - dx * 2 - dy * 4, cy - dy * 2 + dx * 4); ctx.lineTo(cx - dx * 2 + dy * 4, cy - dy * 2 - dx * 4); ctx.fill();
     },
   },
 

@@ -14,6 +14,13 @@ const spikes = (ctx, x, y) => {
   ctx.fill();
 };
 
+// Tabla de la plataforma móvil (también la dibuja la entidad en juego)
+export const plank = (ctx, x, y, w) => {
+  ctx.fillStyle = '#5c7cfa'; ctx.fillRect(x, y, w, 12);
+  ctx.fillStyle = '#91a7ff'; ctx.fillRect(x, y, w, 3);
+  ctx.fillStyle = '#364fc7'; for (let bx = x + 6; bx < x + w; bx += T) ctx.fillRect(bx, y + 5, 3, 3), ctx.fillRect(bx + T - 15, y + 5, 3, 3);
+};
+
 export const TILES = {
   '.': { name: 'Borrar', draw(ctx, x, y) {
     ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 3; ctx.beginPath();
@@ -60,6 +67,12 @@ export const TILES = {
   'F': { name: 'Poder: fuego (dispara bolas de fuego)', entity: 'powerup', power: 'fire' },
   'I': { name: 'Poder: hielo (congela enemigos)', entity: 'powerup', power: 'ice' },
   'L': { name: 'Poder: luna (gravedad baja)', entity: 'powerup', power: 'moon' },
+  'M': { name: 'Plataforma móvil (gírala para elegir la dirección; varias seguidas forman una más larga)', entity: 'mover', rotates: true, drawsRot: true, draw(ctx, x, y, i = {}) {
+    plank(ctx, x, y, T);
+    const [dx, dy] = [[1, 0], [0, 1], [-1, 0], [0, -1]][i.rot ?? 0], cx = x + T / 2, cy = y + 20;   // flecha: hacia dónde arranca
+    ctx.fillStyle = '#fff'; ctx.beginPath();
+    ctx.moveTo(cx + dx * 9, cy + dy * 9); ctx.lineTo(cx - dx * 3 - dy * 6, cy - dy * 3 + dx * 6); ctx.lineTo(cx - dx * 3 + dy * 6, cy - dy * 3 - dx * 6); ctx.fill();
+  } },
   'Z': { name: 'Sierra móvil (gírala para cambiar su dirección)', entity: 'saw', rotates: true },
   'z': { name: 'Sierra fija', entity: 'saw', fixed: true },
   'R': { name: 'Dron vigilante (dispara si te ve)', entity: 'drone' },
