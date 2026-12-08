@@ -21,13 +21,17 @@ export function createGuestWorld(session, level) {
   };
   // Disparar un poder: el proyectil lo crea el anfitrión (así todos ven el mismo)
   world.add = (type, x, y, props) => session.net.toHost({ k: 'shoot', slot: props.owner?.slot });
+  // Golpear un interruptor: lo cambia el anfitrión (llega en la foto). Pausa corta para no mandarlo dos veces
+  world.toggleColors = () => { if (world.switchCd > 0) return; world.switchCd = 0.25; session.net.toHost({ k: 'switch' }); };
 
   return {
     world,
     step(dt, input) {
       if (world.state === 'play') {
         world.platforms = [...world.players, ...world.entities.filter(e => e.frozen > 0)];
+        world.switchCd -= dt;
         for (const r of own) updatePlayer(world.players[r.slot], input.ctrl(r.device), world, dt);
+        world.applyColors();
         session.sendState(world);
       }
       world.updateVisuals(dt);

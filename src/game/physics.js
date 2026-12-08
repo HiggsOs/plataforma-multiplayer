@@ -69,7 +69,17 @@ export function moveBody(b, world, dt, platforms) {
     }
   }
   if (at) b.ground.onStand?.(world, at[0], at[1], b);
+  if (b.onGround && b.ground?.conveyor) pushX(b, L, b.ground.conveyor * dt);   // cinta transportadora: arrastra a quien está encima
   for (const [tx, ty, side] of hits) L.def(tx, ty).onHit?.(world, tx, ty, b, side);
+}
+
+// Desplaza un cuerpo en horizontal sin meterlo en bloques sólidos (cintas transportadoras, viento)
+export function pushX(b, L, dx) {
+  if (!dx) return;
+  b.x += dx;
+  const tx = Math.floor((dx > 0 ? b.x + b.w - EPS : b.x) / T);
+  for (let ty = Math.floor(b.y / T); ty <= Math.floor((b.y + b.h - EPS) / T); ty++)
+    if (L.def(tx, ty).solid) { b.x = dx > 0 ? tx * T - b.w : (tx + 1) * T; return; }
 }
 
 function land(b, y, def) { b.y = y; b.vy = 0; b.onGround = true; b.ground = def; }
@@ -92,8 +102,8 @@ export function hitsHazard(b, L) {
       const d = L.def(tx, ty);
       if (!d.hurt) continue;
       const [hx, hy, hw, hh] = rotateRect(d.hitbox ?? [0, 0, T, T], L.rot(tx, ty));
-      if (overlap(b, { x: tx * T + hx, y: ty * T + hy, w: hw, h: hh })) return true;
+      if (overlap(b, { x: tx * T + hx, y: ty * T + hy, w: hw, h: hh })) return d;   // el tile que hace daño (deadly, bounce...)
     }
-  return false;
+  return null;
 }
 

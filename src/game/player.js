@@ -32,6 +32,7 @@ export function updatePlayer(p, c, w, dt) {
   updatePower(p, c, w, dt, GRAVITY, MAX_FALL);
 
   for (const a of p.abilities) ABILITIES[a].update?.(p, c, w, dt);
+  w.blow?.(p, dt);   // ventiladores
   moveBody(p, w, dt, w.platforms);
 
   if (p.onGround && !p.wasGround) {
@@ -42,5 +43,10 @@ export function updatePlayer(p, c, w, dt) {
   p.squash += (1 - p.squash) * Math.min(1, dt * 12);
 
   if (p.gdir > 0 ? p.y > w.level.h * T + 64 : p.y + p.h < -64) w.hurt(p, true);   // cayó fuera del mundo (abajo, o arriba si está invertido)
-  else if (hitsHazard(p, w.level)) w.hurt(p);
+  else {
+    const hz = hitsHazard(p, w.level);
+    if (!hz) return;
+    w.hurt(p, !!hz.deadly);   // deadly (lava): mata aunque tengas poder
+    if (hz.bounce && !p.dead) Object.assign(p, { vy: -hz.bounce * (p.gdir ?? 1), jumping: false, pounding: false, onGround: false });   // ácido: te escupe
+  }
 }

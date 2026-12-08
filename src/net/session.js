@@ -57,6 +57,7 @@ export class RoomSession {
         this.remoteState.set(d.slot, d.s);
         this.interp?.push(d.slot, d.s[0], d.s[1], this.world.t, d.ts, from);
       });
+      net.onMsg('switch', (d, from) => { if (this.world && this.peers.has(from)) this.world.toggleColors(); });   // un invitado golpeó un interruptor
       net.onMsg('shoot', (d, from) => {   // el invitado usó su poder: el proyectil lo crea el anfitrión
         const p = owns(d, from), pw = POWERS[p?.power];
         if (!pw?.shoot || p.dead || this.world.entities.filter(e => e.owner === p).length >= pw.maxShots) return;

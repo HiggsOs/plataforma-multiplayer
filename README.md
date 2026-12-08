@@ -128,6 +128,14 @@ El portal (`V` en el editor) invierte la gravedad de quien lo atraviesa: el pers
 
 El mundo **1-6 Fábrica** los combina.
 
+## Terreno
+
+- **Cinta transportadora `>` / `<`**: bloque sólido que arrastra hacia su lado a quien está encima (jugadores, enemigos, bolas de fuego), sin meterlo en las paredes.
+- **Interruptor `!`**: se activa golpeándolo **con la cabeza** (desde abajo; con gravedad invertida, desde arriba). Alterna los **bloques rojos `r`** (sólidos al empezar) y los **azules `b`** (aparecen al activarlo). Todos los interruptores del mundo comparten el mismo estado. Si un bloque tiene que aparecer donde hay alguien, espera a que se quite. En línea lo cambia el anfitrión: el golpe de un invitado se le avisa y llega a todos en la foto.
+- **Ventilador `f`**: sopla hacia la cara de su rotación (arriba al ponerlo) hasta 6 bloques o hasta un bloque sólido. Hacia arriba te levanta; de costado te empuja.
+- **Lava `l`**: mata al tocarla, **aunque tengas poder**.
+- **Ácido `a`**: hace daño normal (con poder, pierdes el poder) y **te escupe hacia arriba**. La **bola de hielo lo congela** a su paso: se forma un puente que se puede cruzar y que se derrite a los 5 s (parpadea antes).
+
 ## Girar bloques
 
 En el editor, **R** (o el botón ⟳) gira el pincel un cuarto de vuelta; los íconos de la barra muestran la orientación.
