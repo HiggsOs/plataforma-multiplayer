@@ -1,0 +1,145 @@
+# PMaker — prototipo de platform maker cooperativo (1–4 jugadores)
+
+HTML5 Canvas + JavaScript puro en el navegador, sin build. Un servidor Node pequeño sirve el juego y las salas en línea.
+
+## Correr
+
+```bash
+npm install
+npm start
+```
+
+Abrir http://localhost:8000. Pruebas sin navegador: `npm test`.
+
+Sin el servidor (por ejemplo, con `python3 -m http.server`) funciona todo menos el modo en línea.
+Los mundos también se comparten con un enlace (`...#lvl=...`) que lleva el mundo entero comprimido.
+
+## En línea: salas
+
+**🌐 En línea** en el menú:
+
+- **Crear sala 🌍 pública**: aparece en la lista de salas públicas y cualquiera puede entrar.
+- **Crear sala 🔒 privada**: no aparece en ninguna lista; sólo se entra con el **código** de 5 letras o con el enlace de **🔗 Invitar** (`...?room=CODIGO`), que entra directo a la sala.
+- Hasta **4 jugadores por sala** en total. Cada máquina puede aportar varios jugadores locales (teclado, mandos), igual que en la sala local.
+- El anfitrión elige el mundo (los incluidos o uno de "Mis mundos") y empieza; también decide pasar al siguiente, repetir o volver a la sala.
+- Si el anfitrión se va, la sala se cierra para todos. Si se va un invitado, sus jugadores desaparecen de la partida.
+- No se puede entrar a una sala que está en plena partida: hay que esperar a que vuelvan a la sala.
+
+**Cómo funciona (con predicción local):**
+
+- Cada máquina **simula a sus propios personajes**, así que los controles responden al instante, haya la latencia que haya. Cada paso le envía al anfitrión el estado de sus personajes.
+- El anfitrión simula **todo lo demás**: enemigos, monedas, poderes, orbes, portales, checkpoints y la meta. Manda una "foto" del mundo unas 30 veces por segundo.
+- Cuando el mundo afecta al personaje de un invitado (rebotar al pisar un enemigo, recibir un golpe, tomar un poder u orbe, cruzar un portal), el anfitrión le manda ese efecto y la máquina del invitado lo aplica.
+- Los disparos de poder los crea el anfitrión, así todos ven el mismo proyectil.
+- **Interpolación:** las fotos y los estados llegan a saltos (30 por segundo, o a tirones por la red). Los demás jugadores y los enemigos se dibujan un poquito en el pasado (100 ms en el invitado, 60 ms en el anfitrión), mezclando entre las dos últimas posiciones recibidas, así se mueven suaves. Sólo afecta al dibujo: la física usa la posición real. Los saltos grandes (reaparecer, portal) se dibujan al instante en vez de deslizarse.
+
+**Lo que todavía se nota con latencia alta:** los enemigos y los demás jugadores se ven con un poco de retraso (lo que tarda la foto en llegar, más el de la interpolación), y los efectos del mundo sobre tu personaje (rebote, golpe) llegan con ese mismo retraso. Como es cooperativo, el anfitrión confía en la posición que le manda cada invitado.
+
+### Jugar con compañeros
+
+- **Misma red (oficina/casa):** uno corre `npm start` y los demás abren `http://IP-DE-ESA-MÁQUINA:8000`.
+- **Por internet:** desplegar este repo en un servicio que corra Node con WebSockets (Render, Railway, Fly.io…), con el comando de inicio `npm start` (usa la variable `PORT`).
+- **Juego en hosting estático + servidor aparte:** abrir el juego con `?server=wss://tu-servidor/ws`. Las invitaciones conservan ese parámetro.
+
+## Controles
+
+| Dispositivo      | Moverse | Saltar      | Dash            | Poder              | Bajar / aplastar |
+|------------------|---------|-------------|-----------------|--------------------|------------------|
+| Teclado WASD     | A / D   | W o Espacio | Shift izq. o F  | E o G              | S                |
+| Teclado flechas  | ← / →   | ↑ o Num0    | Shift der. o .  | Ctrl der. o ,      | ↓                |
+| Mando (1–4)      | Stick / cruceta | A   | X / RB / RT     | B / Y / LB         | ↓                |
+| Táctil           | botones en pantalla |  | ⚡              | ✦                  | ▼                |
+
+## Partidas y mundos desbloqueados
+
+**Jugar** abre 3 ranuras de partida. En cada una puedes **continuar**, empezar una **nueva** o **borrarla**.
+
+- Al empezar sólo está desbloqueado el primer mundo. **Completar un mundo desbloquea el siguiente.**
+- En la pantalla de mundos eliges cualquiera de los desbloqueados, para avanzar o para repetir y mejorar tus récords (mejor tiempo, más monedas, menos muertes). El siguiente por jugar aparece resaltado.
+- El progreso **se guarda solo** al completar cada mundo, en el navegador (localStorage).
+- **⬇ / ⬆**: guarda una partida en un archivo y cárgala en otra ranura, otro navegador u otro dispositivo.
+- Los mundos de "Mis mundos" y los compartidos por enlace se juegan sueltos y no afectan a las partidas.
+
+## Poderes
+
+Sólo se obtienen recogiéndolos en el mundo, y cada objeto se puede tomar **una sola vez** (desaparece al agarrarlo).
+No se acumulan: cada jugador lleva **un poder a la vez**, y tomar otro reemplaza al anterior. Si ya tienes ese mismo poder, pasas por encima sin gastarlo y queda para otro jugador.
+Al recibir un golpe pierdes el poder en vez de morir.
+
+Los **orbes** (`D` doble salto, `W` salto de pared) siguen la misma regla: desaparecen al tomarlos y cada jugador lleva **una sola habilidad extra** a la vez, encima de las de su personaje. Tomar otro orbe reemplaza la anterior, y si tu personaje ya tiene esa habilidad, el orbe queda para otro jugador. La habilidad del orbe se conserva al morir.
+
+- **🔥 Fuego** (`F`): bolas de fuego que rebotan y queman enemigos.
+- **❄ Hielo** (`I`): congela enemigos 5 s; el enemigo congelado se puede pisar como plataforma y se rompe con dash o aplastando.
+- **🌙 Luna** (`L`): gravedad baja, saltos altos y lentos.
+
+Un poder nuevo es una entrada en `POWERS` ([src/game/powers.js](src/game/powers.js)). Si dispara algo, el proyectil es una entidad más.
+
+En la sala de jugadores, cada dispositivo se une pulsando SALTAR, elige personaje con ←/→ y se empieza con Enter o Start.
+
+## Portal de gravedad
+
+El portal (`V` en el editor) invierte la gravedad de quien lo atraviesa: el personaje cae hacia el techo, camina por él y salta hacia abajo. Al volver a cruzar un portal, la gravedad se normaliza (y también al morir). Todo funciona igual al revés: saltar, rebotar en resortes, pisar enemigos (desde abajo), habilidades y poderes. Detalles:
+
+- Con gravedad invertida, si sales por arriba del mundo mueres, igual que al caer por abajo. Los mundos con portal necesitan techo.
+- Para que una plataforma atravesable (`=`) sostenga a alguien con gravedad invertida, gírala 180° (ver abajo).
+- El mundo **1-5 Gravedad al revés** muestra cómo usarlo.
+
+## Peligros
+
+- **Pinchos `^`**: girables (suelo, techo, paredes).
+- **Sierra fija `z`**: gira en su lugar.
+- **Sierra móvil `Z`**: va y vuelve hasta chocar. Su rotación define la dirección (horizontal o vertical); la flecha roja lo muestra. Las sierras no se pueden pisar ni destruir.
+- **Dron vigilante `R`**: patrulla en el aire. Si te ve dentro de su cono de visión (sin paredes en medio) se detiene, el ojo parpadea en rojo como aviso y dispara hacia ti. No ve hacia atrás ni muy abajo: puedes esconderte detrás de muros o pasar por debajo. Se destruye pisándolo, con dash o con fuego; congelado deja de disparar y sirve de plataforma.
+
+El mundo **1-6 Fábrica** los combina.
+
+## Girar bloques
+
+En el editor, **R** (o el botón ⟳) gira el pincel un cuarto de vuelta; los íconos de la barra muestran la orientación.
+Se pueden girar:
+
+- **Plataforma atravesable `=`**: sólo es sólida del lado de la tabla. Arriba = normal; 180° = sostiene con gravedad invertida; de costado = **puerta de un solo sentido**.
+- **Pinchos `^`**: la zona que hace daño gira con ellos (en el techo, en paredes...).
+- **Resorte `s`**: impulsa desde su cara. De costado lanza horizontalmente.
+
+La rotación se guarda en una segunda grilla (`rot`, dígitos 0-3) que sólo se incluye si hay algo girado, así los enlaces siguen cortos. Para hacer girable otro tile: `rotates: true` en `TILES`.
+
+## Arquitectura (hacer más escribiendo menos)
+
+```
+server.js          servidor: archivos del juego + salas (crear, unirse, lista pública, reenvío de mensajes)
+src/
+  main.js            bucle de paso fijo (60 Hz) + registro de escenas por nombre
+  core/input.js      dispositivos → acciones (left, right, down, jump, dash, power, start)
+  core/saves.js      partidas: ranuras, desbloqueo de mundos y récords
+  core/storage.js    localStorage + codificar mundos en el enlace (deflate + base64url)
+  core/dom.js        mini h() para la interfaz
+  game/tiles.js      REGISTRO de tiles: propiedades + comportamiento (onStand) + dibujo
+  game/entities.js   REGISTRO de entidades: create / update / touch / draw
+  game/powers.js     REGISTRO de poderes recogibles (fuego, hielo, luna)
+  game/abilities.js  habilidades como componentes (Strategy): run, jump, wallJump, doubleJump, glide, dash, groundPound
+  game/player.js     personajes = datos (stats + lista de habilidades)
+  game/physics.js    AABB contra la grilla, plataformas atravesables, pararse sobre otros jugadores
+  game/world.js      reglas de la partida (morir, checkpoint, meta, bloques frágiles)
+  game/camera.js     cámara compartida que se aleja para encuadrar a todos
+  scenes/            menú y partidas, elegir mundo, sala de jugadores, juego y editor
+  net/net.js         conexión al servidor de salas
+  net/session.js     sesión de sala: lista de jugadores, estados de invitados, efectos del anfitrión
+  net/guest.js       predicción local: el invitado simula a sus personajes
+  net/sync.js        foto del mundo (anfitrión → invitados) y cómo aplicarla
+  net/interp.js      interpolación: dibujar suave lo que llega por red
+  scenes/online.js   crear/unirse a salas · room.js sala en línea · netplay.js juego del invitado
+  worlds.js          mundos incluidos (mismo formato ASCII que el editor)
+```
+
+- **Tile nuevo:** una entrada en `TILES`. El editor y el juego lo toman solos.
+- **Habilidad nueva:** una entrada en `ABILITIES`, que después se agrega a un personaje o a un orbe.
+- **Personaje nuevo:** un objeto en `CHARACTERS`.
+- El renderizado está separado de la lógica, así que se puede cambiar por Three.js, PixiJS o sprites sin tocar la física.
+
+## Camino a celular
+
+1. Ya funciona en el navegador del celular con controles táctiles.
+2. Para publicarlo en las tiendas: envolverlo con Capacitor (el mismo código, como app nativa).
+3. En línea ya funciona con el servidor de salas; en el celular basta con abrir la URL del servidor.
+# plataforma-multiplayer
