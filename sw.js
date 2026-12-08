@@ -1,6 +1,9 @@
 // Service worker: permite instalar la app y jugar sin internet (menos el modo en línea).
 // Red primero: si hay conexión siempre se usa la versión nueva del juego; si no, la última guardada.
-const CACHE = 'pmaker-v1';
+// Si la red no responde en 3 s (servidor apagado, señal mala) se abre la versión guardada en vez de esperar.
+const CACHE = 'pmaker-v2';
+const WAIT = 3000;
+let slowUntil = 0;   // hasta cuándo se considera que la red no responde
 const CORE = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE))); self.skipWaiting(); });
@@ -16,8 +19,19 @@ self.addEventListener('message', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('/ws')) return;
-  e.respondWith(fetch(e.request).then(res => {
+  const cached = () => caches.match(e.request, { ignoreSearch: true }).then(r => r ?? (e.request.mode === 'navigate' ? caches.match('index.html') : undefined));
+  const net = fetch(e.request).then(res => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
     return res;
-  }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r ?? caches.match('index.html'))));
+  });
+  net.then(() => { slowUntil = 0; }, () => {});   // la red volvió (y un error tardío no importa)
+  // Lo que llegue primero entre la red y "3 s y hay copia guardada"; si no hay copia, se espera a la red.
+  // Después de un plazo vencido, el resto de los archivos sale directo de la copia por un rato (no 3 s cada uno).
+  const wait = Date.now() < slowUntil ? 0 : WAIT;
+  const slow = new Promise(r => setTimeout(r, wait)).then(cached).then(r => {
+    if (!r) return net;
+    if (wait) slowUntil = Date.now() + 15000;
+    return r;
+  });
+  e.respondWith(Promise.race([net, slow]).catch(() => cached().then(r => r ?? Response.error())));
 });

@@ -174,11 +174,15 @@ src/
 
 ## App instalable
 
-PMaker se puede instalar como app (PWA): queda con su ícono en el inicio, abre a pantalla completa en horizontal y **funciona sin internet** (todo menos el modo en línea).
+PMaker se puede instalar como app (PWA): queda con su ícono en el inicio, pasa a pantalla completa en horizontal al primer toque y **funciona sin internet** (todo menos el modo en línea).
 
 - **Android / Chrome / Edge:** botón **📲 Instalar app** en el menú (o "Instalar" en la barra de direcciones).
 - **iPhone / iPad (Safari):** Compartir ⬆ → "Agregar a inicio" (el botón del menú lo explica).
 - Requiere **HTTPS** (o `localhost`). Con Docker, pon el servidor detrás de un proxy con HTTPS (ver arriba); por `http://IP:8000` el juego anda pero no se puede instalar.
+
+- La pantalla completa y la orientación se piden desde el juego y **no** en el manifest: en algunos Android (Xiaomi) una app que las fuerza en el manifest se cierra al abrirla.
+- Si el servidor no responde en 3 s, la app abre con la versión guardada en vez de quedarse en blanco.
+- Después de actualizar el manifest, Android tarda en actualizar la app instalada: lo más rápido es desinstalarla e instalarla de nuevo.
 
 Archivos: `manifest.webmanifest` (nombre, colores, íconos), `sw.js` (service worker: red primero y, sin conexión, la última versión guardada) y `src/core/install.js` (registro y botón). Los íconos se generan con `node scripts/make-icons.js`. Si cambias el dibujo, vuelve a correrlo.
 
