@@ -7,7 +7,7 @@ import { TILES, T } from './tiles.js';
 const HOST_FIELDS = ['vy', 'jumping', 'pounding', 'power', 'gdir', 'abilities', 'orb'];
 import { ENTITIES } from './entities.js';
 import { createPlayer, updatePlayer } from './player.js';
-import { overlap, pushX } from './physics.js';
+import { overlap, nudge } from './physics.js';
 import { Camera } from './camera.js';
 import { drawTile, drawPlayer } from './render.js';
 
@@ -24,7 +24,9 @@ export class World {
       if (!def) return;
       if (def.spawn) this.spawn ??= { x: tx * T + T / 2, y: (ty + 1) * T };
       else if (def.entity) {
-        this.entities.push({ type: def.entity, id: this.nextId++, ...ENTITIES[def.entity].create(tx * T, ty * T, def, rot) });
+        const E = ENTITIES[def.entity], prev = this.entities.at(-1);
+        if (!(E.join && prev?.type === def.entity && E.join(prev, tx * T, ty * T, rot)))   // p. ej. plataformas móviles seguidas
+          this.entities.push({ type: def.entity, id: this.nextId++, ...E.create(tx * T, ty * T, def, rot) });
         if (def.keep) return;   // el tile sigue en el nivel (p. ej. el cañón es un bloque sólido)
       } else return;
       this.level.set(tx, ty, '.');
@@ -36,6 +38,7 @@ export class World {
       if (def?.color || def?.switch) this.colorCells.push({ tx, ty, color: def.color });
       if (def?.fan) this.fans.push({ tx, ty, rot });
     });
+    this.entities.forEach(e => ENTITIES[e.type].init?.(e, this));   // con el nivel ya limpio (p. ej. recorrido de plataformas)
     this.spawn ??= { x: T * 2.5, y: T * 2 };
     this.coinsTotal = this.entities.filter(e => e.type === 'coin').length;
 
@@ -128,9 +131,12 @@ export class World {
       const s = this.fanStream(f);
       if (!s.n || !overlap(p, s)) continue;
       if (s.dy) { p.vy = s.dy < 0 ? Math.max(p.vy - 3400 * dt, -430) : Math.min(p.vy + 2400 * dt, 900); p.jumping = false; }
-      else pushX(p, this.level, s.dx * 190 * dt);
+      else nudge(p, this.level, s.dx * 190 * dt, 0);
     }
   }
+
+  // Cuerpos sobre los que se puede parar: jugadores, enemigos congelados y plataformas móviles
+  bodies() { return [...this.players, ...this.entities.filter(e => e.frozen > 0 || ENTITIES[e.type].platform)]; }
 
   say(text) { this.msg = { text, until: this.t + 2 }; }
 
@@ -147,7 +153,7 @@ export class World {
     if (this.state === 'play') {
       this.time += dt;
       this.switchCd -= dt;
-      this.platforms = [...this.players, ...this.entities.filter(e => e.frozen > 0)];  // se puede pisar a jugadores y enemigos congelados
+      this.platforms = this.bodies();
       const remote = this.players.filter(p => p.remote && !p.gone);
       const before = remote.map(p => HOST_FIELDS.map(f => p[f]));
       for (const p of this.players) {

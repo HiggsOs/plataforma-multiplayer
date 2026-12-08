@@ -375,3 +375,67 @@ console.log('✓ un golpe con poder quita el poder en vez de matar');
   assert(!p.dead && !w.entities.includes(ball), 'la bala se puede pisar');
   console.log('✓ cañón: sólido, dispara hacia donde apunta y sus balas se pueden pisar');
 }
+
+// Plataforma móvil
+{
+  const { createGuestWorld } = await import('../src/net/guest.js');
+  const { takeSnapshot } = await import('../src/net/sync.js');
+  const rotRows = (rows, marks) => rows.map((r, y) => r.replace(/./g, (c, x) => marks[`${x},${y}`] ?? '0'));
+
+  // Horizontal: M seguidas forman una sola; va y vuelve entre paredes y lleva al jugador
+  const rows = ['#................#', '#................#', '#................#', '#...MMM..........#', '#................#', '#................#', '#P...............#', '##################'];
+  const w = new World({ name: 'mover', rows }, [{ device: 'b', char: 0 }]);
+  const movers = w.entities.filter(e => e.type === 'mover');
+  assert.equal(movers.length, 1, 'tres M seguidas forman una sola plataforma');
+  const m = movers[0];
+  assert.equal(m.w, 96);
+  const p = w.players[0];
+  Object.assign(p, { x: m.x + 30, y: m.y - p.h - 2, vx: 0, vy: 0 });
+  run(w, 3, () => idle);
+  assert(p.onGround && p.standOn === m.id, 'se puede parar encima');
+  const off = p.x - m.x;
+  let minX = Infinity, maxX = -Infinity;
+  for (let f = 0; f < 60 * 13; f++) {   // ida y vuelta completa: ~12 s
+    w.update(1 / 60, { ctrl: () => idle });
+    minX = Math.min(minX, m.x); maxX = Math.max(maxX, m.x);
+    assert(p.onGround && !p.dead && Math.abs(p.x - m.x - off) < 0.5 && Math.abs(p.y + p.h - m.y) < 0.01, `el jugador va pegado a la plataforma (frame ${f})`);
+  }
+  assert(Math.abs(minX - 32) < 2 && Math.abs(maxX - (17 * 32 - 96)) < 2, `recorre de pared a pared (${minX.toFixed(0)}..${maxX.toFixed(0)})`);
+  console.log('✓ plataforma móvil: M seguidas forman una, va y vuelve entre paredes y lleva al jugador');
+
+  // Vertical (girada hacia arriba): sube hasta dejar una fila libre bajo el techo y baja hasta apoyarse en el suelo
+  const vrows = ['##########', '..........', '..........', '..........', '..........', '....M.....', '..........', '.P........', '##########'];
+  const wv = new World({ name: 'ascensor', rows: vrows, rot: rotRows(vrows, { '4,5': '3' }) }, [{ device: 'b', char: 0 }]);
+  const mv = wv.entities.find(e => e.type === 'mover'), q = wv.players[0];
+  Object.assign(q, { x: mv.x + 5, y: mv.y - q.h - 2, vx: 0, vy: 0 });
+  let top = Infinity, bottom = -Infinity;
+  for (let f = 0; f < 60 * 10; f++) {
+    wv.update(1 / 60, { ctrl: () => idle });
+    top = Math.min(top, mv.y); bottom = Math.max(bottom, mv.y);
+    if (f > 5) assert(q.onGround && !q.dead && q.standOn === mv.id, `el ascensor lleva al jugador (frame ${f})`);
+  }
+  assert(Math.abs(top - 2 * 32) < 2 && Math.abs(bottom - (8 * 32 - 12)) < 2, `recorrido vertical ${top.toFixed(0)}..${bottom.toFixed(0)}`);
+  console.log('✓ plataforma móvil vertical: sube y baja llevando al jugador');
+
+  // En línea: el invitado la calcula con su reloj y se queda parado encima aunque la foto llegue tarde
+  const roster = [{ slot: 0, owner: 'h', char: 0, device: 'k' }, { slot: 1, owner: 'g', char: 0, device: 'b' }];
+  const host = new World({ name: 'mover', rows }, roster.map(r => ({ ...r, remote: r.owner === 'g' })));
+  const session = { roster, isMine: r => r.owner === 'g', sendState() {}, net: { toHost() {} } };
+  const g = createGuestWorld(session, { name: 'mover', rows });
+  const gw = g.world, gp = gw.players[1];
+  const queue = [];
+  Object.assign(gp, { x: m.ox + 30, y: m.oy - gp.h - 2, vx: 0, vy: 0 });
+  for (let f = 0; f < 60 * 6; f++) {
+    host.update(1 / 60, { ctrl: () => idle });
+    if (f % 2 === 0) queue.push(takeSnapshot(host));
+    if (queue.length > 3) g.snap(queue.shift());   // ~100 ms de retraso
+    g.step(1 / 60, { ctrl: () => idle });
+    if (f > 10) {
+      const gm = gw.entities.find(e => e.type === 'mover');
+      assert(gp.onGround && !gp.dead && Math.abs(gp.y + gp.h - gm.y) < 0.01, `el invitado sigue encima (frame ${f})`);
+    }
+  }
+  const hm = host.entities.find(e => e.type === 'mover'), gm = gw.entities.find(e => e.type === 'mover');
+  assert(Math.abs(hm.x - gm.x) < 12, `el invitado ve la plataforma cerca de donde la tiene el anfitrión (${Math.abs(hm.x - gm.x).toFixed(1)} px)`);
+  console.log(`✓ plataforma móvil en línea: el invitado va encima (desfase con el anfitrión ${Math.abs(hm.x - gm.x).toFixed(1)} px)`);
+}
