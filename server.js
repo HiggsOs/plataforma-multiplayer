@@ -10,13 +10,15 @@ import { WebSocketServer } from 'ws';
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +process.env.PORT || 8000;
 const MAX_PER_ROOM = 4;
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+const FILES = new Set(['index.html', 'style.css', 'manifest.webmanifest', 'sw.js']);
 
-// --- Archivos estáticos: sólo el juego (index.html, style.css y src/) ---
+// --- Archivos estáticos: sólo el juego (index.html, style.css, src/, íconos y lo de la app instalable) ---
 export const server = http.createServer(async (req, res) => {
   const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   const rel = p === '/' ? 'index.html' : p.slice(1);
-  const allowed = rel === 'index.html' || rel === 'style.css' || (rel.startsWith('src/') && !rel.includes('..'));
+  const allowed = FILES.has(rel) || ((rel.startsWith('src/') || rel.startsWith('icons/')) && !rel.includes('..'));
   const file = path.join(ROOT, rel);
   if (!allowed || !file.startsWith(ROOT + path.sep) || !MIME[path.extname(file)]) return res.writeHead(404).end('No encontrado');
   try { res.writeHead(200, { 'content-type': MIME[path.extname(file)], 'cache-control': 'no-cache' }).end(await readFile(file)); }

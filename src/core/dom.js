@@ -13,10 +13,10 @@ export function h(tag, props = {}, ...kids) {
 export const btn = (label, onclick, props = {}) => h('button', { onclick, ...props }, label);
 export const panel = (...kids) => h('div', { className: 'panel' }, ...kids);
 
-export function toast(msg) {
+export function toast(msg, ms = 2200) {
   const el = h('div', { className: 'toast' }, msg);
   document.body.append(el);
-  setTimeout(() => el.remove(), 2200);
+  setTimeout(() => el.remove(), ms);
 }
 
 export async function copyText(text, msg = '🔗 Enlace copiado') {

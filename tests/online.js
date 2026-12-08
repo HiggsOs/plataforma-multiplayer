@@ -17,9 +17,19 @@ try {
   const get = async p => (await fetch(`http://${base}${p}`)).status;
   assert.equal(await get('/'), 200);
   assert.equal(await get('/src/main.js'), 200);
-  for (const p of ['/server.js', '/package.json', '/node_modules/ws/package.json', '/src/../server.js', '/%2e%2e/server.js', '/.git/config'])
+  for (const p of ['/manifest.webmanifest', '/sw.js', '/icons/icon-192.png', '/icons/icon-512.png']) assert.equal(await get(p), 200, `app instalable: ${p}`);
+  assert.equal((await fetch(`http://${base}/manifest.webmanifest`)).headers.get('content-type'), 'application/manifest+json');
+  for (const p of ['/server.js', '/package.json', '/scripts/make-icons.js', '/icons/../server.js', '/node_modules/ws/package.json', '/src/../server.js', '/%2e%2e/server.js', '/.git/config'])
     assert.equal(await get(p), 404, `no debería servir ${p}`);
-  console.log('✓ servidor: sólo sirve los archivos del juego');
+  // App instalable: el manifest es válido y sus íconos existen con el tamaño que dice
+  const man = await (await fetch(`http://${base}/manifest.webmanifest`)).json();
+  assert(man.name && man.short_name && man.start_url && ['standalone', 'fullscreen'].includes(man.display));
+  for (const size of ['192x192', '512x512']) assert(man.icons.some(i => i.sizes === size), `falta ícono ${size}`);
+  for (const i of man.icons) {
+    const png = Buffer.from(await (await fetch(`http://${base}/${i.src}`)).arrayBuffer());
+    assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, i.sizes, `${i.src} mide lo que dice el manifest`);
+  }
+  console.log('✓ servidor: sólo sirve los archivos del juego (y los de la app instalable)');
 
   // --- Salas privadas y públicas ---
   const host = await connect(url), guest = await connect(url), other = await connect(url);
