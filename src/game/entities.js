@@ -12,7 +12,7 @@ const ORB_COLORS = { doubleJump: '#cc5de8', wallJump: '#20c997', glide: '#fab005
 
 // Un proyectil golpea al primer enemigo que toque (los enemigos definen hit(e, world, tipo))
 function hitEnemies(shot, w, kind) {
-  const target = w.entities.find(o => !o.dead && ENTITIES[o.type].hit && overlap(shot, o));
+  const target = w.entities.find(o => !o.dead && !o.hidden && ENTITIES[o.type].hit && overlap(shot, o));   // hidden: topo bajo tierra
   if (!target) return;
   ENTITIES[target.type].hit(target, w, kind);
   shot.dead = true;
@@ -248,6 +248,157 @@ export const ENTITIES = {
       ctx.fillRect(e.x + 4 - sp / 2, by - 4, 6 + sp, 2); ctx.fillRect(e.x + e.w - 10 - sp / 2, by - 4, 6 + sp, 2);
       ctx.fillStyle = alert ? (e.aim < D.AIM && Math.floor(t * 16) % 2 ? '#fff' : '#ff4d4f') : '#69db7c';   // ojo: verde vigilando, rojo atacando
       ctx.beginPath(); ctx.arc(cx + e.dir * 6, by + e.h / 2, 4, 0, Math.PI * 2); ctx.fill();
+      drawFrozen(ctx, e);
+    },
+  },
+
+  ghost: {   // atraviesa paredes y persigue al jugador más cercano, pero se queda quieto (tapándose la cara) si alguien lo mira
+    SPEED: 55, SIGHT: 12 * T,
+    create: (x, y) => ({ ...box(x + 4, y + 4, 24, 24), dir: -1, shy: false }),
+    watched(e, w) {   // ¿algún jugador lo está mirando? (de frente y cerca; justo encima o debajo también cuenta)
+      const [ex, ey] = center(e);
+      return w.players.some(p => {
+        if (p.dead) return false;
+        const [px, py] = center(p), dx = ex - px;
+        return Math.hypot(dx, ey - py) < ENTITIES.ghost.SIGHT && (Math.abs(dx) < 6 || Math.sign(dx) === p.facing);
+      });
+    },
+    update(e, w, dt) {
+      if (e.frozen > 0) { e.frozen -= dt; return; }
+      const G = ENTITIES.ghost;
+      e.shy = G.watched(e, w);
+      if (e.shy) return;
+      const [ex, ey] = center(e);
+      let best = null, bd = Infinity;
+      for (const p of w.players) {
+        if (p.dead) continue;
+        const [px, py] = center(p), d = Math.hypot(px - ex, py - ey);
+        if (d < bd) { bd = d; best = [px - ex, py - ey]; }
+      }
+      if (!best || bd < 1) return;
+      e.x += best[0] / bd * G.SPEED * dt; e.y += best[1] / bd * G.SPEED * dt;
+      if (Math.abs(best[0]) > 2) e.dir = Math.sign(best[0]);
+    },
+    touch(e, p, w) {   // no se puede pisar: es un fantasma. Congelado sí sirve de plataforma (y se rompe con dash/aplastar)
+      if (e.frozen > 0) return ENEMY.touch(e, p, w);
+      w.hurt(p);
+    },
+    hit: ENEMY.hit,   // el fuego lo deshace, el hielo lo congela en el aire
+    draw(ctx, e, t) {
+      const x = e.x, y = e.y + Math.sin(t * 3 + e.id) * 2, W = e.w, H = e.h;
+      ctx.globalAlpha = e.shy ? .45 : .85;
+      ctx.fillStyle = '#f1f3f5'; ctx.beginPath();
+      ctx.arc(x + W / 2, y + W / 2, W / 2, Math.PI, 0);
+      for (let i = 0; i <= 4; i++) ctx.lineTo(x + W - i * W / 4, y + H - (i % 2 ? 5 : 0));   // borde de abajo ondulado
+      ctx.fill(); ctx.globalAlpha = 1;
+      const fx = x + W / 2 + e.dir * 3;
+      if (e.shy) {   // se tapa la cara con las manos
+        ctx.fillStyle = '#ced4da'; ctx.fillRect(fx - 10, y + 7, 9, 7); ctx.fillRect(fx + 1, y + 7, 9, 7);
+      } else {
+        ctx.fillStyle = '#212529'; ctx.fillRect(fx - 7, y + 8, 4, 6); ctx.fillRect(fx + 3, y + 8, 4, 6);
+        ctx.beginPath(); ctx.arc(fx, y + 17, 2.5, 0, Math.PI * 2); ctx.fill();
+      }
+      drawFrozen(ctx, e);
+    },
+  },
+
+  mole: {   // escondido bajo tierra (inofensivo); asoma cuando te acercas. Aplastar cerca lo saca mareado y se puede pisar
+    NEAR: 3 * T, WARN: 0.5, UP: 1.6, REST: 1.2, STUN: 2.5,
+    create: (x, y) => ({ ...box(x + 3, y + 8, 26, 24), state: 'hidden', t: 0, hidden: true, pp: {} }),
+    set(e, state, t) { Object.assign(e, { state, t, hidden: state === 'hidden' || state === 'warn' }); },
+    update(e, w, dt) {
+      const M = ENTITIES.mole, [ex] = center(e), ground = e.y + e.h;
+      for (const p of w.players) {   // aplastar al lado (o encima) mientras está escondido → sale mareado
+        const was = e.pp[p.slot]; e.pp[p.slot] = !!p.pounding && !p.dead;
+        if (e.hidden && was && !p.pounding && !p.dead && p.onGround && (p.gdir ?? 1) > 0
+          && Math.abs(p.x + p.w / 2 - ex) < 2.5 * T && Math.abs(p.y + p.h - ground) < 6) {
+          M.set(e, 'stunned', M.STUN); w.burst(ex, ground, '#a9744f', 10);
+        }
+      }
+      if (e.frozen > 0) { e.frozen -= dt; return; }
+      e.t -= dt;
+      if (e.state === 'hidden') {
+        if (e.t > 0) return;
+        const near = w.players.some(p => !p.dead && Math.abs(p.x + p.w / 2 - ex) < M.NEAR && Math.abs(p.y + p.h - ground) < 2 * T);
+        if (near) M.set(e, 'warn', M.WARN);
+      } else if (e.state === 'warn') {
+        if (Math.random() < 0.3) w.particles.push({ x: ex + (Math.random() - .5) * 20, y: ground - 4, vx: (Math.random() - .5) * 80, vy: -120, life: .3, color: '#a9744f', size: 3 });
+        if (e.t <= 0) { M.set(e, 'up', M.UP); w.burst(ex, ground, '#a9744f', 6); }
+      } else if (e.t <= 0) M.set(e, 'hidden', M.REST);   // 'up' o 'stunned': vuelve a esconderse
+    },
+    touch(e, p, w) {
+      if (e.hidden) return;
+      if (e.state === 'stunned' && !(e.frozen > 0)) {   // mareado: no hace daño, pero se puede pisar o romper
+        const g = p.gdir ?? 1, stomp = p.vy * g > 0 && (g > 0 ? p.prevBottom <= e.y + 10 : p.prevTop >= e.y + e.h - 10);
+        if (!(stomp || p.dashing || p.pounding)) return;
+      }
+      ENEMY.touch(e, p, w);
+    },
+    hit: ENEMY.hit,
+    draw(ctx, e, t) {
+      const M = ENTITIES.mole, ground = e.y + e.h, cx = e.x + e.w / 2;
+      const rise = e.state === 'up' ? Math.min(1, (M.UP - e.t) * 8, e.t * 8 + .2)
+        : e.state === 'stunned' ? Math.min(1, (M.STUN - e.t) * 8) : 0;
+      if (rise > 0) {
+        const top = ground - e.h * rise;
+        ctx.save(); ctx.beginPath(); ctx.rect(e.x - 4, top - 4, e.w + 8, ground - top + 4); ctx.clip();
+        ctx.fillStyle = '#8d5b3a'; ctx.beginPath(); ctx.ellipse(cx, top + 14, 12, 14, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffa8a8'; ctx.beginPath(); ctx.arc(cx, top + 13, 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#212529';
+        if (e.state === 'stunned') { ctx.font = 'bold 8px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('x  x', cx, top + 7); }
+        else { ctx.fillRect(cx - 6, top + 5, 3, 3); ctx.fillRect(cx + 3, top + 5, 3, 3); }
+        ctx.fillStyle = '#fff'; ctx.fillRect(cx - 3, top + 17, 6, 4);   // dientes
+        ctx.restore();
+        if (e.state === 'stunned') for (let i = 0; i < 3; i++) {   // estrellitas de mareo
+          const a = t * 5 + i * 2.1;
+          ctx.fillStyle = '#ffd43b'; ctx.fillRect(cx + Math.cos(a) * 12 - 2, top - 4 + Math.sin(a) * 3 - 2, 4, 4);
+        }
+      }
+      const j = e.state === 'warn' ? (Math.random() - .5) * 3 : 0;   // montículo de tierra
+      ctx.fillStyle = '#6b4226'; ctx.beginPath(); ctx.ellipse(cx + j, ground, 15, 6, 0, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#8d5b3a'; ctx.fillRect(cx - 7 + j, ground - 5, 3, 2); ctx.fillRect(cx + 4 + j, ground - 4, 3, 2);
+      drawFrozen(ctx, e);
+    },
+  },
+
+  cannon: {   // el bloque del cañón queda en el nivel (sólido); esto sólo dispara. Rotación: 0 arriba, 1 derecha, 2 abajo, 3 izquierda
+    RELOAD: 2.4, RANGE: 16 * T, SPEED: 150,
+    AIMS: [[0, -1], [1, 0], [0, 1], [-1, 0]],
+    create: (x, y, def, rot = 0) => ({ ...box(x, y, T, T), rot, cd: 1, flash: 0 }),
+    update(e, w, dt) {
+      const C = ENTITIES.cannon, [cx, cy] = center(e);
+      e.flash -= dt;
+      if ((e.cd -= dt) > 0) return;
+      if (!w.players.some(p => !p.dead && Math.abs(p.x - cx) < C.RANGE && Math.abs(p.y - cy) < C.RANGE)) return;   // nadie cerca: espera
+      const [dx, dy] = C.AIMS[e.rot];
+      w.add('cannonball', cx + dx * (T / 2 + 10), cy + dy * (T / 2 + 10), { vx: dx * C.SPEED, vy: dy * C.SPEED });
+      e.cd = C.RELOAD; e.flash = 0.12;
+      w.burst(cx + dx * (T / 2 + 4), cy + dy * (T / 2 + 4), '#adb5bd', 5);
+    },
+    draw(ctx, e) {
+      if (!(e.flash > 0)) return;
+      const [dx, dy] = ENTITIES.cannon.AIMS[e.rot], [cx, cy] = center(e);
+      ctx.fillStyle = '#ffd43b'; ctx.beginPath(); ctx.arc(cx + dx * (T / 2 + 3), cy + dy * (T / 2 + 3), 7, 0, Math.PI * 2); ctx.fill();
+    },
+  },
+
+  cannonball: {   // bala lenta en línea recta: hace daño de lado, se puede pisar para rebotar; congelada flota como plataforma
+    create: (x, y, o) => ({ ...box(x - 10, y - 10, 20, 20), vx: o.vx, vy: o.vy, life: 10 }),
+    update(e, w, dt) {
+      if (e.frozen > 0) { e.frozen -= dt; return; }
+      e.x += e.vx * dt; e.y += e.vy * dt;
+      const [cx, cy] = center(e);
+      if ((e.life -= dt) <= 0 || w.level.def(Math.floor(cx / T), Math.floor(cy / T)).solid || cy > w.level.h * T + 64 || cy < -T * 4) {
+        e.dead = true; w.burst(cx, cy, '#868e96', 6);
+      }
+    },
+    ...ENEMY,
+    draw(ctx, e) {
+      const [cx, cy] = center(e);
+      ctx.fillStyle = '#212529'; ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#868e96'; ctx.beginPath(); ctx.arc(cx - 3, cy - 3, 3, 0, Math.PI * 2); ctx.fill();
+      const ex = cx + Math.sign(e.vx) * 2;   // ojitos: es pisable, como un enemigo
+      ctx.fillStyle = '#fff'; ctx.fillRect(ex - 5, cy - 2, 4, 4); ctx.fillRect(ex + 1, cy - 2, 4, 4);
       drawFrozen(ctx, e);
     },
   },

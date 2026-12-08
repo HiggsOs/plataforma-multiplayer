@@ -76,6 +76,15 @@ export const TILES = {
   'Z': { name: 'Sierra móvil (gírala para cambiar su dirección)', entity: 'saw', rotates: true },
   'z': { name: 'Sierra fija', entity: 'saw', fixed: true },
   'R': { name: 'Dron vigilante (dispara si te ve)', entity: 'drone' },
+  'h': { name: 'Fantasma (atraviesa paredes y te persigue; se queda quieto si lo miras)', entity: 'ghost' },
+  'm': { name: 'Topo (asoma cuando te acercas; aplasta a su lado para sacarlo mareado)', entity: 'mole' },
+  'K': { name: 'Cañón (gíralo para apuntar; sus balas se pueden pisar)', entity: 'cannon', keep: true, solid: true, rotates: true, draw(ctx, x, y) {
+    ctx.fillStyle = '#495057'; ctx.fillRect(x + 1, y + 14, T - 2, T - 14);   // base
+    ctx.fillStyle = '#343a40'; ctx.beginPath(); ctx.arc(x + T / 2, y + 18, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(x + 9, y, 14, 18);   // cañón apuntando hacia arriba (rotación 0)
+    ctx.fillStyle = '#212529'; ctx.fillRect(x + 7, y, 18, 5);
+    ctx.fillStyle = '#ff6b6b'; ctx.fillRect(x + 4, y + T - 6, T - 8, 3);
+  } },
   'V': { name: 'Portal de gravedad (la invierte)', entity: 'portal', tall: true },
   'C': { name: 'Checkpoint', entity: 'checkpoint', tall: true },
   'G': { name: 'Meta', entity: 'goal', tall: true },

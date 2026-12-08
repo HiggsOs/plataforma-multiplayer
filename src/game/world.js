@@ -27,6 +27,7 @@ export class World {
         const E = ENTITIES[def.entity], prev = this.entities.at(-1);
         if (!(E.join && prev?.type === def.entity && E.join(prev, tx * T, ty * T, rot)))   // p. ej. plataformas móviles seguidas
           this.entities.push({ type: def.entity, id: this.nextId++, ...E.create(tx * T, ty * T, def, rot) });
+        if (def.keep) return;   // el tile sigue en el nivel (p. ej. el cañón es un bloque sólido)
       } else return;
       this.level.set(tx, ty, '.');
     });
