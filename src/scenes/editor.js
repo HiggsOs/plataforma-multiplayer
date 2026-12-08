@@ -82,7 +82,7 @@ export function EditorScene(data) {
       sizeLabel = h('span', { className: 'hint' });
       updateSize();
       bar = h('div', { className: 'bar' },
-        Object.keys(TILES).map(ch => { const b = toolBtn(ch, icon(ch), TILES[ch].name); if (TILES[ch].rotates) b.dataset.rotates = ''; return b; }),
+        Object.keys(TILES).filter(ch => !TILES[ch].hidden).map(ch => { const b = toolBtn(ch, icon(ch), TILES[ch].name); if (TILES[ch].rotates) b.dataset.rotates = ''; return b; }),
         toolBtn('hand', '✋', 'Mover vista (también: clic central, Espacio+arrastrar, rueda, A/D)'),
         btn('⟳', rotate, { title: 'Girar pinchos, plataformas y resortes (tecla R)' }),
         h('span', { className: 'sep' }), nameIn,

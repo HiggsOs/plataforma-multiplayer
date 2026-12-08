@@ -7,7 +7,7 @@ import { TILES, T } from './tiles.js';
 const HOST_FIELDS = ['vy', 'jumping', 'pounding', 'power', 'gdir', 'abilities', 'orb'];
 import { ENTITIES } from './entities.js';
 import { createPlayer, updatePlayer } from './player.js';
-import { overlap } from './physics.js';
+import { overlap, nudge } from './physics.js';
 import { Camera } from './camera.js';
 import { drawTile, drawPlayer } from './render.js';
 
@@ -15,7 +15,7 @@ export class World {
   constructor(data, roster) {
     this.data = data;   // datos originales (en red: para restaurar bloques frágiles)
     this.level = new Level(data);
-    Object.assign(this, { entities: [], particles: [], crumbles: new Map(), nextId: 1, coins: 0, time: 0, t: 0, deaths: 0, state: 'play', spawn: null, msg: null });
+    Object.assign(this, { entities: [], particles: [], crumbles: new Map(), thaws: new Map(), colorOn: false, switchCd: 0, nextId: 1, coins: 0, time: 0, t: 0, deaths: 0, state: 'play', spawn: null, msg: null });
     this.camera = new Camera();
 
     // Los tiles "especiales" se convierten en entidades o en el punto de inicio
@@ -30,6 +30,13 @@ export class World {
         if (def.keep) return;   // el tile sigue en el nivel (p. ej. el cañón es un bloque sólido)
       } else return;
       this.level.set(tx, ty, '.');
+    });
+    // Tiles con estado: bloques de color e interruptores (los cambia toggleColors) y ventiladores (soplan en blow)
+    this.colorCells = []; this.fans = [];
+    this.level.forEach((ch, tx, ty, rot) => {
+      const def = TILES[ch];
+      if (def?.color || def?.switch) this.colorCells.push({ tx, ty, color: def.color });
+      if (def?.fan) this.fans.push({ tx, ty, rot });
     });
     this.entities.forEach(e => ENTITIES[e.type].init?.(e, this));   // con el nivel ya limpio (p. ej. recorrido de plataformas)
     this.spawn ??= { x: T * 2.5, y: T * 2 };
@@ -87,6 +94,47 @@ export class World {
     for (let tx = Math.floor(p.x / T); tx <= Math.floor((p.x + p.w - 0.001) / T); tx++) this.level.def(tx, ty).onStand?.(this, tx, ty, p);
   }
 
+  // Interruptor: alterna qué color es sólido. Un bloque que debería aparecer donde hay alguien espera a que se quite
+  toggleColors() {
+    if (this.switchCd > 0) return;
+    this.colorOn = !this.colorOn; this.switchCd = 0.25; this.camera.shake = 3;
+    for (const c of this.colorCells) if (!c.color) this.burst(c.tx * T + 16, c.ty * T + 16, this.colorOn ? '#74c0fc' : '#ff8787', 8);
+  }
+  applyColors() {
+    for (const c of this.colorCells) {
+      const tile = { x: c.tx * T, y: c.ty * T, w: T, h: T };
+      if (!c.color) { this.level.set(c.tx, c.ty, this.colorOn ? '¡' : '!'); continue; }
+      const solid = (c.color === 'r') !== this.colorOn, now = this.level.def(c.tx, c.ty).solid;
+      if (solid && !now && this.players.some(p => !p.dead && overlap(p, tile))) continue;
+      this.level.set(c.tx, c.ty, c.color === 'r' ? (solid ? 'r' : 'ŕ') : (solid ? 'ḃ' : 'b'));
+    }
+  }
+
+  // Ácido congelado por el hielo: bloque sólido que se derrite a los 5 s
+  freezeAcid(tx, ty) {
+    if (!this.level.def(tx, ty).acid) return;
+    this.level.set(tx, ty, 'ä'); this.thaws.set(tx + ',' + ty, { tx, ty, t: 5 });
+    this.burst(tx * T + 16, ty * T + 10, '#d3f9d8', 6);
+  }
+
+  // Ventiladores: el viento alcanza hasta 6 bloques (o hasta un bloque sólido) en la dirección a la que apuntan
+  static FAN_RANGE = 6;
+  fanStream(f) {
+    const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][f.rot];
+    let n = 0;
+    while (n < World.FAN_RANGE && !this.level.def(f.tx + dx * (n + 1), f.ty + dy * (n + 1)).solid) n++;
+    const x0 = Math.min(f.tx, f.tx + dx * n) + (dx > 0 ? 1 : 0), y0 = Math.min(f.ty, f.ty + dy * n) + (dy > 0 ? 1 : 0);
+    return { dx, dy, n, x: x0 * T, y: y0 * T, w: (dx ? n : 1) * T, h: (dy ? n : 1) * T };
+  }
+  blow(p, dt) {
+    for (const f of this.fans) {
+      const s = this.fanStream(f);
+      if (!s.n || !overlap(p, s)) continue;
+      if (s.dy) { p.vy = s.dy < 0 ? Math.max(p.vy - 3400 * dt, -430) : Math.min(p.vy + 2400 * dt, 900); p.jumping = false; }
+      else nudge(p, this.level, s.dx * 190 * dt, 0);
+    }
+  }
+
   // Cuerpos sobre los que se puede parar: jugadores, enemigos congelados y plataformas móviles
   bodies() { return [...this.players, ...this.entities.filter(e => e.frozen > 0 || ENTITIES[e.type].platform)]; }
 
@@ -100,8 +148,11 @@ export class World {
       else if (!this.players.some(p => !p.dead && overlap(p, tile))) { this.level.set(c.tx, c.ty, c.ch); this.crumbles.delete(k); }
     }
 
+    for (const [k, c] of this.thaws) if ((c.t -= dt) <= 0) { this.level.set(c.tx, c.ty, 'a'); this.thaws.delete(k); }
+
     if (this.state === 'play') {
       this.time += dt;
+      this.switchCd -= dt;
       this.platforms = this.bodies();
       const remote = this.players.filter(p => p.remote && !p.gone);
       const before = remote.map(p => HOST_FIELDS.map(f => p[f]));
@@ -113,6 +164,7 @@ export class World {
       for (const p of this.players) for (const e of this.entities)
         if (!p.dead && !e.dead && overlap(p, e)) ENTITIES[e.type].touch?.(e, p, this);
       this.entities = this.entities.filter(e => !e.dead);
+      this.applyColors();
       remote.forEach((p, i) => {   // ¿el mundo cambió algo del personaje de un invitado? se lo avisamos
         const patch = {};
         HOST_FIELDS.forEach((f, j) => { if (p[f] !== before[i][j]) patch[f] = p[f]; });
@@ -145,8 +197,18 @@ export class World {
     for (let ty = Math.max(0, y0); ty <= Math.min(L.h - 1, y1); ty++)
       for (let tx = Math.max(0, x0); tx <= Math.min(L.w - 1, x1); tx++) {
         const ch = L.get(tx, ty);
-        if (ch !== '.') drawTile(ctx, ch, tx * T, ty * T, { level: L, tx, ty, rot: L.rot(tx, ty), t: this.t, shaking: this.crumbles.has(tx + ',' + ty) });
+        if (ch !== '.') drawTile(ctx, ch, tx * T, ty * T, { level: L, tx, ty, rot: L.rot(tx, ty), t: this.t, shaking: this.crumbles.has(tx + ',' + ty), thawing: this.thaws.get(tx + ',' + ty)?.t < 1.2 });
       }
+    ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 2;   // viento de los ventiladores
+    for (const f of this.fans) {
+      const s = this.fanStream(f);
+      for (let k = 0; k < 3 && s.n; k++) {
+        const u = ((this.t * 2.2 + k / 3 + f.tx * 0.37) % 1) * s.n * T, side = (k - 1) * 8;
+        const x = s.dy ? s.x + T / 2 + side : (s.dx > 0 ? s.x + u : s.x + s.w - u), y = s.dx ? s.y + T / 2 + side : (s.dy > 0 ? s.y + u : s.y + s.h - u);
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - s.dx * 10, y - s.dy * 10); ctx.stroke();
+      }
+    }
+    ctx.lineWidth = 1;
     // En red, lo que llega de otra máquina se dibuja en su posición suavizada (rx/ry) si la tiene
     const drawAt = (o, draw) => {
       const dx = (o.rx ?? o.x) - o.x, dy = (o.ry ?? o.y) - o.y;

@@ -14,6 +14,60 @@ const spikes = (ctx, x, y) => {
   ctx.fill();
 };
 
+// Cinta transportadora: bloque con flechas que avanzan
+const belt = dir => (ctx, x, y, i = {}) => {
+  ctx.fillStyle = '#343a40'; ctx.fillRect(x, y, T, T);
+  ctx.fillStyle = '#495057'; ctx.fillRect(x, y, T, 8);
+  ctx.fillStyle = '#ffd43b';
+  const o = (((i.t ?? 0) * 40 * dir) % 16 + 16) % 16;
+  for (let k = -1; k < 3; k++) {
+    const cx = x + k * 16 + o;
+    if (cx < x - 2 || cx > x + T - 6) continue;
+    ctx.beginPath(); ctx.moveTo(cx + (dir > 0 ? 6 : 0), y + 4); ctx.lineTo(cx + (dir > 0 ? 0 : 6), y + 1); ctx.lineTo(cx + (dir > 0 ? 0 : 6), y + 7); ctx.fill();
+  }
+  ctx.fillStyle = '#868e96'; ctx.beginPath(); ctx.arc(x + 8, y + 20, 5, 0, 7); ctx.arc(x + 24, y + 20, 5, 0, 7); ctx.fill();
+};
+
+// Bloques de color: el interruptor alterna cuál de los dos colores es sólido
+const COLORS = { r: ['#e03131', '#ff8787'], b: ['#1971c2', '#74c0fc'] };
+const colorBlock = (c, on) => (ctx, x, y) => {
+  const [dark, light] = COLORS[c];
+  if (on) { block(dark, light)(ctx, x, y); ctx.fillStyle = '#fff4'; ctx.fillRect(x + 11, y + 11, 10, 10); return; }
+  ctx.strokeStyle = light; ctx.setLineDash([4, 4]); ctx.lineWidth = 2; ctx.strokeRect(x + 2, y + 2, T - 4, T - 4); ctx.setLineDash([]); ctx.lineWidth = 1;
+};
+const switchBlock = blueOn => (ctx, x, y) => {
+  block('#495057', '#868e96')(ctx, x, y);
+  const [dark, light] = COLORS[blueOn ? 'b' : 'r'];
+  ctx.fillStyle = dark; ctx.fillRect(x + 6, y + 8, T - 12, T - 14);
+  ctx.fillStyle = light; ctx.font = 'bold 18px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', x + T / 2, y + T / 2 + 2);
+};
+const hitSwitch = (w, tx, ty, b, side) => {   // se activa al golpearlo con la cabeza
+  if (b.kind === 'player' && side === ((b.gdir ?? 1) > 0 ? 'bottom' : 'top')) w.toggleColors?.();
+};
+
+// Líquidos: superficie ondulada sólo arriba (si encima no hay más del mismo líquido)
+const liquid = (dark, light, ch) => (ctx, x, y, i = {}) => {
+  const t = i.t ?? 0, surface = !i.level || i.level.get(i.tx, i.ty - 1) !== ch, top = surface ? 8 : 0;
+  ctx.fillStyle = dark; ctx.fillRect(x, y + top, T, T - top);
+  if (!surface) return;
+  ctx.fillStyle = light; ctx.beginPath(); ctx.moveTo(x, y + T);
+  for (let k = 0; k <= 8; k++) ctx.lineTo(x + k * 4, y + 8 + Math.sin(t * 4 + (x + k * 4) * 0.25) * 2);
+  ctx.lineTo(x + T, y + T); ctx.lineTo(x + T, y + 13); ctx.lineTo(x, y + 13); ctx.fill();
+  ctx.fillStyle = dark; ctx.fillRect(x, y + 13, T, T - 13);
+  ctx.fillStyle = light; const bub = (t * 0.8 + x * 0.013) % 1;   // burbuja
+  ctx.beginPath(); ctx.arc(x + 10 + (x % 12), y + T - bub * 18, 2, 0, 7); ctx.fill();
+};
+
+// Ventilador: sopla hacia la cara de su rotación (0 arriba). El viento lo calcula world.blow
+const fanDraw = (ctx, x, y, i = {}) => {
+  block('#495057', '#6c757d')(ctx, x, y);
+  ctx.fillStyle = '#212529'; ctx.fillRect(x + 3, y + 3, T - 6, 6);   // rejilla (lado que sopla)
+  const a = (i.t ?? 0) * 20, cx = x + T / 2, cy = y + 19;
+  ctx.fillStyle = '#ced4da';
+  for (let k = 0; k < 3; k++) { const b = a + k * 2.09; ctx.beginPath(); ctx.ellipse(cx + Math.cos(b) * 5, cy + Math.sin(b) * 5, 6, 3, b, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#212529'; ctx.beginPath(); ctx.arc(cx, cy, 2.5, 0, 7); ctx.fill();
+};
+
 // Tabla de la plataforma móvil (también la dibuja la entidad en juego)
 export const plank = (ctx, x, y, w) => {
   ctx.fillStyle = '#5c7cfa'; ctx.fillRect(x, y, w, 12);
@@ -53,6 +107,23 @@ export const TILES = {
     ctx.fillStyle = '#ffd43b'; ctx.fillRect(x + 4, y + 4, T - 8, 8);
     ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 3; ctx.beginPath();
     ctx.moveTo(x + 8, y + 12); ctx.lineTo(x + 24, y + 16); ctx.lineTo(x + 8, y + 19); ctx.lineTo(x + 24, y + 22); ctx.stroke(); ctx.lineWidth = 1;
+  } },
+  '>': { name: 'Cinta transportadora → (arrastra a quien está encima)', solid: true, conveyor: 110, draw: belt(1) },
+  '<': { name: 'Cinta transportadora ← (arrastra a quien está encima)', solid: true, conveyor: -110, draw: belt(-1) },
+  '!': { name: 'Interruptor (golpéalo con la cabeza: alterna bloques rojos y azules)', solid: true, switch: true, onHit: hitSwitch, draw: switchBlock(false) },
+  'r': { name: 'Bloque rojo (sólido al empezar; el interruptor lo apaga)', solid: true, color: 'r', draw: colorBlock('r', true) },
+  'b': { name: 'Bloque azul (aparece al activar el interruptor)', color: 'b', draw: colorBlock('b', false) },
+  'f': { name: 'Ventilador (gíralo para elegir hacia dónde sopla)', solid: true, rotates: true, fan: true, draw: fanDraw },
+  'l': { name: 'Lava (mata al tocarla, aunque tengas poder)', hurt: true, deadly: true, hitbox: [0, 10, 32, 22], draw: liquid('#c92a2a', '#ff922b', 'l') },
+  'a': { name: 'Ácido (hace daño y te escupe; el hielo lo congela un rato)', hurt: true, bounce: 640, acid: true, hitbox: [0, 10, 32, 22], draw: liquid('#2b8a3e', '#94d82d', 'a') },
+  // Estados internos (no aparecen en el editor): bloques de color cambiados, interruptor en azul, ácido congelado
+  'ŕ': { name: 'Bloque rojo apagado', hidden: true, color: 'r', draw: colorBlock('r', false) },
+  'ḃ': { name: 'Bloque azul encendido', hidden: true, solid: true, color: 'b', draw: colorBlock('b', true) },
+  '¡': { name: 'Interruptor (azul)', hidden: true, solid: true, switch: true, onHit: hitSwitch, draw: switchBlock(true) },
+  'ä': { name: 'Ácido congelado', hidden: true, solid: true, draw(ctx, x, y, i = {}) {
+    if (i.thawing && Math.floor((i.t ?? 0) * 10) % 2) return liquid('#2b8a3e', '#94d82d', 'a')(ctx, x, y, i);   // parpadea antes de derretirse
+    block('#8ce99a', '#e6fcf5')(ctx, x, y);
+    ctx.strokeStyle = '#fff8'; ctx.beginPath(); ctx.moveTo(x + 6, y + 12); ctx.lineTo(x + 14, y + 20); ctx.moveTo(x + 20, y + 10); ctx.lineTo(x + 26, y + 16); ctx.stroke();
   } },
   'P': { name: 'Inicio de jugadores', spawn: true, draw(ctx, x, y) {
     ctx.strokeStyle = '#fff'; ctx.setLineDash([4, 3]); ctx.strokeRect(x + 5, y + 4, T - 10, T - 4); ctx.setLineDash([]);

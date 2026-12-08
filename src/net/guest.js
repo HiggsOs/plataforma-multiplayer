@@ -25,6 +25,8 @@ export function createGuestWorld(session, level) {
   };
   // Disparar un poder: el proyectil lo crea el anfitrión (así todos ven el mismo)
   world.add = (type, x, y, props) => session.net.toHost({ k: 'shoot', slot: props.owner?.slot });
+  // Golpear un interruptor: lo cambia el anfitrión (llega en la foto). Pausa corta para no mandarlo dos veces
+  world.toggleColors = () => { if (world.switchCd > 0) return; world.switchCd = 0.25; session.net.toHost({ k: 'switch' }); };
 
   return {
     world,
@@ -34,7 +36,9 @@ export function createGuestWorld(session, level) {
         const movers = world.entities.filter(timed), mine = own.map(r => world.players[r.slot]);
         movers.forEach(e => ENTITIES[e.type].at(e, clock));   // donde las ve esta máquina (la foto trae la del anfitrión)
         world.platforms = world.bodies();
+        world.switchCd -= dt;
         for (const r of own) updatePlayer(world.players[r.slot], input.ctrl(r.device), world, dt);
+        world.applyColors();
         clock += dt;
         movers.forEach(e => ENTITIES[e.type].move(e, world, clock, mine));   // y lleva a mis personajes
         session.sendState(world);

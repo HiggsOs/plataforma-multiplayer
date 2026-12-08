@@ -474,6 +474,8 @@ export const ENTITIES = {
     create: (x, y, o) => ({ ...box(x - 7, y - 5, 14, 10), vx: 0, vy: 0, dir: o.dir, owner: o.owner, life: 0.7, noGravity: true, gravity: 0, maxFall: 0 }),
     update(e, w, dt) {
       e.vx = e.dir * 480; moveBody(e, w, dt);
+      const cx = e.x + 7, cy = e.y + 5;   // congela el ácido por el que pasa o que tiene justo debajo (puente)
+      for (const y of [cy, cy + T / 2]) w.freezeAcid(Math.floor(cx / T), Math.floor(y / T));
       if (e.hitWall || (e.life -= dt) <= 0) { e.dead = true; w.burst(e.x + 7, e.y + 5, '#a5d8ff', 5); }
       hitEnemies(e, w, 'ice');
     },

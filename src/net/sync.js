@@ -16,6 +16,8 @@ export function takeSnapshot(w) {
     p: w.players.map(p => PF.map(f => num(p[f]))),
     e: w.entities.map(flat),
     cr: [...w.crumbles.values()].map(c => [c.tx, c.ty, c.broken ? 1 : 0]),
+    th: [...w.thaws.values()].map(c => [c.tx, c.ty, num(c.t)]),   // ácido congelado
+    sw: w.colorOn ? 1 : 0,                                         // interruptor de colores
     s: [w.coins, num(w.time), w.deaths, w.state, w.msg && w.t < w.msg.until ? w.msg.text : null, num(w.camera.shake), w.spawn.x, w.spawn.y],
     fx: w.fx?.splice(0) ?? [],
   };
@@ -32,6 +34,13 @@ export function applySnapshot(w, s, own = new Set()) {
   for (const [k, c] of w.crumbles) if (!now.get(k)?.broken) w.level.set(c.tx, c.ty, original(c.tx, c.ty));
   for (const c of now.values()) if (c.broken) w.level.set(c.tx, c.ty, '.');
   w.crumbles = now;
+
+  // Ácido congelado: derretir el que ya no está y congelar el nuevo
+  const th = new Map((s.th ?? []).map(([tx, ty, t]) => [tx + ',' + ty, { tx, ty, t }]));
+  for (const [k, c] of w.thaws) if (!th.has(k)) w.level.set(c.tx, c.ty, 'a');
+  for (const c of th.values()) w.level.set(c.tx, c.ty, 'ä');
+  w.thaws = th;
+  w.colorOn = !!s.sw;   // los bloques los pone applyColors en cada paso del invitado
 
   const [coins, time, deaths, state, msg, shake, sx, sy] = s.s;
   w.spawn = { x: sx, y: sy };   // el checkpoint lo activa el anfitrión
