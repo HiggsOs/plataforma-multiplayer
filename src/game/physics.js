@@ -40,7 +40,7 @@ export function moveBody(b, world, dt, platforms) {
   // Eje Y. "pies" = el lado hacia donde tira la gravedad (abajo normal, arriba invertida)
   const prevBottom = b.y + b.h, prevTop = b.y;
   b.y += b.vy * dt;
-  b.onGround = false; b.ground = null;
+  b.onGround = false; b.ground = null; b.standOn = null;   // standOn: id de la entidad-plataforma bajo los pies
   const x0 = Math.floor(b.x / T), x1 = Math.floor((b.x + b.w - EPS) / T);
   let at = null;
   if (b.vy > 0) {                       // bajando: choca con la cara de arriba de los tiles
@@ -53,7 +53,7 @@ export function moveBody(b, world, dt, platforms) {
       hits.push([tx, ty, 'top']); break;
     }
     if (g > 0 && !b.onGround && platforms) for (const q of platforms) {
-      if (q !== b && !q.dead && b.x < q.x + q.w && b.x + b.w > q.x && prevBottom <= q.y + EPS && b.y + b.h >= q.y) { land(b, q.y - b.h, ON_BODY); break; }
+      if (q !== b && !q.dead && b.x < q.x + q.w && b.x + b.w > q.x && prevBottom <= q.y + EPS && b.y + b.h >= q.y) { land(b, q.y - b.h, ON_BODY); b.standOn = q.id ?? null; break; }
     }
   } else if (b.vy < 0) {                // subiendo: choca con la cara de abajo de los tiles
     const ty = Math.floor(b.y / T), bottom = (ty + 1) * T;
@@ -65,11 +65,27 @@ export function moveBody(b, world, dt, platforms) {
       hits.push([tx, ty, 'bottom']); break;
     }
     if (g < 0 && !b.onGround && platforms) for (const q of platforms) {
-      if (q !== b && !q.dead && b.x < q.x + q.w && b.x + b.w > q.x && prevTop >= q.y + q.h - EPS && b.y <= q.y + q.h) { land(b, q.y + q.h, ON_BODY); break; }
+      if (q !== b && !q.dead && b.x < q.x + q.w && b.x + b.w > q.x && prevTop >= q.y + q.h - EPS && b.y <= q.y + q.h) { land(b, q.y + q.h, ON_BODY); b.standOn = q.id ?? null; break; }
     }
   }
   if (at) b.ground.onStand?.(world, at[0], at[1], b);
   for (const [tx, ty, side] of hits) L.def(tx, ty).onHit?.(world, tx, ty, b, side);
+}
+
+// Desplaza un cuerpo (dx, dy) sin meterlo en bloques sólidos: lo usa la plataforma móvil para llevar a quien va encima
+export function nudge(b, L, dx, dy) {
+  if (dx) {
+    b.x += dx;
+    const tx = Math.floor((dx > 0 ? b.x + b.w - EPS : b.x) / T);
+    for (let ty = Math.floor(b.y / T); ty <= Math.floor((b.y + b.h - EPS) / T); ty++)
+      if (L.def(tx, ty).solid) { b.x = dx > 0 ? tx * T - b.w : (tx + 1) * T; break; }
+  }
+  if (dy) {
+    b.y += dy;
+    const ty = Math.floor((dy > 0 ? b.y + b.h - EPS : b.y) / T);
+    for (let tx = Math.floor(b.x / T); tx <= Math.floor((b.x + b.w - EPS) / T); tx++)
+      if (L.def(tx, ty).solid) { b.y = dy > 0 ? ty * T - b.h : (ty + 1) * T; break; }
+  }
 }
 
 function land(b, y, def) { b.y = y; b.vy = 0; b.onGround = true; b.ground = def; }

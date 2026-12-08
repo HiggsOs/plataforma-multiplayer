@@ -15,7 +15,7 @@ export const SHAPES = {
 export function drawTile(ctx, ch, x, y, info = {}) {
   const def = TILES[ch];
   if (!def) return;
-  if (def.rotates && info.rot) {   // gira el dibujo alrededor del centro del tile
+  if (def.rotates && info.rot && !def.drawsRot) {   // gira el dibujo alrededor del centro del tile
     ctx.save(); ctx.translate(x + T / 2, y + T / 2); ctx.rotate(info.rot * Math.PI / 2); ctx.translate(-x - T / 2, -y - T / 2);
     drawTile(ctx, ch, x, y, { ...info, rot: 0 }); ctx.restore();
     return;
