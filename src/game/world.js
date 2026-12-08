@@ -23,8 +23,10 @@ export class World {
       const def = TILES[ch];
       if (!def) return;
       if (def.spawn) this.spawn ??= { x: tx * T + T / 2, y: (ty + 1) * T };
-      else if (def.entity) this.entities.push({ type: def.entity, id: this.nextId++, ...ENTITIES[def.entity].create(tx * T, ty * T, def, rot) });
-      else return;
+      else if (def.entity) {
+        this.entities.push({ type: def.entity, id: this.nextId++, ...ENTITIES[def.entity].create(tx * T, ty * T, def, rot) });
+        if (def.keep) return;   // el tile sigue en el nivel (p. ej. el cañón es un bloque sólido)
+      } else return;
       this.level.set(tx, ty, '.');
     });
     this.spawn ??= { x: T * 2.5, y: T * 2 };
