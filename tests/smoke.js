@@ -337,6 +337,19 @@ console.log('✓ un golpe con poder quita el poder en vez de matar');
   w.update(1 / 60, { ctrl: () => idle });
   assert(p.dead && w.entities.includes(g), 'el fantasma no se puede pisar: hace daño');
   console.log('✓ fantasma: persigue de espaldas, se detiene si lo miras, no se puede pisar');
+
+  // lejos, duerme donde lo pusieron; al acercarse alguien despierta y ya persigue aunque se aleje
+  const far = { name: 'fantasma lejos', rows: ['.'.repeat(40), '.'.repeat(39) + 'h', '.P' + '.'.repeat(38), '#'.repeat(40)] };
+  const w2 = new World(far, [{ device: 'b', char: 0 }]);
+  const p2 = w2.players[0], g2 = w2.entities.find(e => e.type === 'ghost'), gx = g2.x;
+  p2.facing = -1;   // de espaldas
+  run(w2, 120, () => idle);
+  assert(g2.x === gx && !g2.awake, 'lejos de todos, el fantasma no se mueve');
+  p2.x = g2.x - 10 * 32; run(w2, 2, () => idle);
+  assert(g2.awake, 'al acercarse un jugador, el fantasma despierta');
+  p2.x = 32; const gx2 = g2.x; run(w2, 60, () => idle);
+  assert(g2.x < gx2 - 30, 'despierto, sigue persiguiendo aunque el jugador se aleje');
+  console.log('✓ fantasma: duerme hasta que alguien se acerca');
 }
 
 // Topo: asoma cuando te acercas; aplastar a su lado lo saca mareado
