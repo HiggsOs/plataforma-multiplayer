@@ -28,7 +28,7 @@ for (const data of WORLDS) {
 }
 
 const code = await encodeLevel(WORLDS[1]);
-assert.deepEqual(await decodeLevel(code), { name: WORLDS[1].name, rows: WORLDS[1].rows });
+assert.deepEqual(await decodeLevel(code), { name: WORLDS[1].name, rows: WORLDS[1].rows, ...(WORLDS[1].rot && { rot: WORLDS[1].rot }) });
 console.log(`✓ enlace compartido ida/vuelta (${code.length} caracteres)`);
 
 // --- Poderes ---
@@ -201,7 +201,7 @@ console.log('✓ un golpe con poder quita el poder en vez de matar');
   // La rotación viaja en el enlace y en toData
   const data = new Level(side).toData();
   assert.deepEqual((await decodeLevel(await encodeLevel(data))).rot, side.rot);
-  assert.equal(new Level(WORLDS[0]).toData().rot, undefined, 'sin giros no se guarda la capa de rotación');
+  assert.equal(new Level({ name: 'plano', rows: ['P..G', '####'] }).toData().rot, undefined, 'sin giros no se guarda la capa de rotación');
   console.log('✓ la rotación se guarda en el enlace compartido');
 }
 
