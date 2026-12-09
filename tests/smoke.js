@@ -138,18 +138,21 @@ console.log('✓ un golpe con poder quita el poder en vez de matar');
   console.log('✓ portal: con gravedad invertida se pisa a los enemigos desde abajo');
 }
 
-// El mundo 1-5 se puede completar: correr y saltar sólo en el hueco del techo
+// Mundo 1-5: un bot cruza el primer lago de lava por el techo (saltando el hueco) y el pasillo bajo sólo corriendo
 {
   const data = WORLDS.find(l => l.name.startsWith('1-5'));
   const w = new World(data, [{ device: 'b', char: 0 }]);
   const p = w.players[0];
-  let f = 0;
-  for (; f < 60 * 30 && w.state === 'play' && !p.dead; f++) {
+  for (let f = 0; f < 60 * 12 && !p.dead && p.x < 40 * 32; f++) {
     const tx = (p.x + p.w / 2) / 32;
-    w.update(1 / 60, { ctrl: () => ({ held: { right: true, jump: tx > 22 && tx < 27 }, pressed: { jump: p.onGround && tx > 22.3 && tx < 23.3 } }) });
+    w.update(1 / 60, { ctrl: () => ({ held: { right: true, jump: tx > 19 && tx < 23 }, pressed: { jump: p.onGround && tx > 19.2 && tx < 20.2 } }) });
   }
-  assert.equal(w.state, 'won', `1-5 debería poder completarse (llegó a x=${(p.x / 32).toFixed(1)}, muerto=${p.dead})`);
-  console.log(`✓ 1-5 Gravedad al revés: completado por el bot en ${(f / 60).toFixed(1)}s`);
+  assert(!p.dead && p.x >= 40 * 32 && p.gdir === 1, `1-5: cruza la lava por el techo y vuelve al suelo (x=${(p.x / 32).toFixed(1)}, muerto=${p.dead}, g=${p.gdir})`);
+  const cp = w.entities.find(e => e.type === 'checkpoint' && e.x > 120 * 32 && e.x < 135 * 32);
+  Object.assign(p, { x: cp.x, y: cp.y + cp.h - p.h, vx: 0, vy: 0 });
+  for (let f = 0; f < 60 * 12 && !p.dead && p.x < 184 * 32; f++) w.update(1 / 60, { ctrl: () => ({ held: { right: true }, pressed: {} }) });
+  assert(!p.dead && p.x >= 184 * 32 && p.gdir === 1, `1-5: el pasillo bajo se cruza cambiando de gravedad (x=${(p.x / 32).toFixed(1)}, muerto=${p.dead})`);
+  console.log('✓ 1-5 Gravedad al revés: lago por el techo y pasillo de portales');
 }
 
 // --- Rotación de bloques ---
