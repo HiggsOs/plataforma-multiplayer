@@ -254,7 +254,8 @@ export const ENTITIES = {
 
   ghost: {   // atraviesa paredes y persigue al jugador más cercano, pero se queda quieto (tapándose la cara) si alguien lo mira
     SPEED: 55, SIGHT: 12 * T,
-    create: (x, y) => ({ ...box(x + 4, y + 4, 24, 24), dir: -1, shy: false }),
+    WAKE: 12 * T,   // duerme donde lo pusieron hasta que alguien se acerca a esta distancia; despierto ya no se vuelve a dormir
+    create: (x, y) => ({ ...box(x + 4, y + 4, 24, 24), dir: -1, shy: false, awake: false }),
     watched(e, w) {   // ¿algún jugador lo está mirando? (de frente y cerca; justo encima o debajo también cuenta)
       const [ex, ey] = center(e);
       return w.players.some(p => {
@@ -266,6 +267,11 @@ export const ENTITIES = {
     update(e, w, dt) {
       if (e.frozen > 0) { e.frozen -= dt; return; }
       const G = ENTITIES.ghost;
+      if (!e.awake) {
+        const [ex, ey] = center(e);
+        e.awake = w.players.some(p => !p.dead && Math.hypot(center(p)[0] - ex, center(p)[1] - ey) < G.WAKE);
+        if (!e.awake) return;
+      }
       e.shy = G.watched(e, w);
       if (e.shy) return;
       const [ex, ey] = center(e);
