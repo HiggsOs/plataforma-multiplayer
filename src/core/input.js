@@ -54,7 +54,8 @@ export class Input {
       for (const el of this.touchEl.querySelectorAll('button')) {
         const r = el.getBoundingClientRect();
         if (r.left + r.width / 2 < W / 2) ins.l = Math.max(ins.l, r.right + M); else ins.r = Math.max(ins.r, W - r.left + M);
-        if (r.bottom > H - 40) ins.b = Math.max(ins.b, H - r.top + M);   // fila de abajo (moverse, dash): ahí está el suelo
+        // fila de abajo (moverse, dash): ahí está el suelo. En vertical sobra alto: el suelo va sobre todos los botones
+        if (r.bottom > H - 40 || (H > W && r.top > H * 0.6)) ins.b = Math.max(ins.b, H - r.top + M);
       }
     }
     return this._insets = ins;
