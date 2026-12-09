@@ -155,6 +155,27 @@ console.log('✓ un golpe con poder quita el poder en vez de matar');
   console.log('✓ 1-5 Gravedad al revés: lago por el techo y pasillo de portales');
 }
 
+// Mundo 1-6 (difícil): sólo dos checkpoints; el muro rojo no deja pasar hasta golpear el interruptor, y entonces aparece el puente azul
+{
+  const data = WORLDS.find(l => l.name.startsWith('1-6'));
+  const w = new World(data, [{ device: 'b', char: 0 }]);
+  const p = w.players[0], count = t => w.entities.filter(e => e.type === t).length;
+  assert(count('checkpoint') === 2 && count('mover') === 2 && count('cannon') >= 3, '1-6: dos checkpoints, dos plataformas móviles y varios cañones');
+  const cp = w.entities.find(e => e.type === 'checkpoint' && e.x > 170 * 32);
+  const go = (jumpAt) => {
+    Object.assign(p, { x: cp.x, y: cp.y + cp.h - p.h, vx: 0, vy: 0, dead: false });
+    for (let f = 0; f < 60 * 8 && !p.dead && p.x < 201 * 32; f++) {
+      const tx = (p.x + p.w / 2) / 32;
+      w.update(1 / 60, { ctrl: () => ({ held: { right: true, jump: jumpAt && tx > jumpAt - 0.5 && tx < jumpAt + 1 }, pressed: { jump: jumpAt && p.onGround && tx > jumpAt - 0.5 && tx < jumpAt } }) });
+    }
+  };
+  go(0);
+  assert(p.x < 189 * 32, `1-6: el muro rojo frena a quien no golpea el interruptor (x=${(p.x / 32).toFixed(1)})`);
+  go(185.6);
+  assert(!p.dead && p.x >= 201 * 32, `1-6: tras golpear el interruptor se cruza el puente azul (x=${(p.x / 32).toFixed(1)}, muerto=${p.dead})`);
+  console.log('✓ 1-6 Fábrica: interruptor, muro rojo y puente azul');
+}
+
 // --- Rotación de bloques ---
 {
   const mk = (rows, rot) => ({ name: 't', rows, rot });

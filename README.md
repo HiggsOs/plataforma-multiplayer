@@ -127,7 +127,7 @@ El portal (`V` en el editor) invierte la gravedad de quien lo atraviesa: el pers
 - **Topo `m`**: escondido bajo tierra es inofensivo. Cuando te acercas, la tierra tiembla y asoma un rato: ahí se puede pisar, pero de lado hace daño. Si alguien **aplasta** el suelo a su lado mientras está escondido, sale **mareado**: no hace daño y se puede pisar.
 - **Cañón `K`**: bloque sólido que dispara balas lentas hacia donde apunta (gíralo). Sólo dispara si hay alguien cerca. Las balas hacen daño de lado, pero se pueden **pisar para rebotar**; con hielo quedan flotando como plataforma y con fuego se destruyen.
 
-El mundo **1-6 Fábrica** los combina.
+El mundo **1-6 Fábrica** es el primer nivel **difícil**: los combina con cintas, plataformas móviles sobre lava, ventiladores, un puente frágil bajo fuego cruzado y un interruptor, con sólo dos checkpoints.
 
 ## Terreno
 
