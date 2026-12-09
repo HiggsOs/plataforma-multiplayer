@@ -149,7 +149,7 @@ export const TILES = {
   'z': { name: 'Sierra fija', entity: 'saw', fixed: true },
   'R': { name: 'Dron vigilante (dispara si te ve)', entity: 'drone' },
   'h': { name: 'Fantasma (atraviesa paredes y te persigue; se queda quieto si lo miras)', entity: 'ghost' },
-  'm': { name: 'Topo (asoma cuando te acercas; aplasta a su lado para sacarlo mareado)', entity: 'mole' },
+  'm': { name: 'Topo (salta del agujero al acercarte y te lanza un pico; en el aire se puede pisar; aplasta a su lado para sacarlo mareado)', entity: 'mole' },
   'K': { name: 'Cañón (gíralo para apuntar; sus balas se pueden pisar)', entity: 'cannon', keep: true, solid: true, rotates: true, draw(ctx, x, y) {
     ctx.fillStyle = '#495057'; ctx.fillRect(x + 1, y + 14, T - 2, T - 14);   // base
     ctx.fillStyle = '#343a40'; ctx.beginPath(); ctx.arc(x + T / 2, y + 18, 11, 0, Math.PI * 2); ctx.fill();

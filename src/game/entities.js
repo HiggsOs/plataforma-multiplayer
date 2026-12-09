@@ -39,6 +39,11 @@ const drawFrozen = (ctx, e) => {   // capa de hielo; parpadea cuando está por d
   ctx.fillStyle = '#a5d8ff'; ctx.fillRect(e.x - 3, e.y - 3, e.w + 6, e.h + 6); ctx.globalAlpha = 1;
 };
 
+const drawPick = ctx => {   // pico del topo, centrado en el origen
+  ctx.fillStyle = '#a9744f'; ctx.fillRect(-1.5, -8, 3, 16);   // mango
+  ctx.fillStyle = '#adb5bd'; ctx.beginPath(); ctx.moveTo(-9, -6); ctx.quadraticCurveTo(0, -11, 9, -6); ctx.lineTo(0, -8); ctx.fill();   // cabeza curva
+};
+
 const flagPole = (ctx, e) => { ctx.fillStyle = '#dee2e6'; ctx.fillRect(e.x + 2, e.y, 4, e.h); };
 
 export const ENTITIES = {
@@ -302,12 +307,29 @@ export const ENTITIES = {
     },
   },
 
-  mole: {   // escondido bajo tierra (inofensivo); asoma cuando te acercas. Aplastar cerca lo saca mareado y se puede pisar
-    NEAR: 3 * T, WARN: 0.5, UP: 1.6, REST: 1.2, STUN: 2.5,
-    create: (x, y) => ({ ...box(x + 3, y + 8, 26, 24), state: 'hidden', t: 0, hidden: true, pp: {} }),
+  mole: {   // escondido bajo tierra (inofensivo). Cuando te acercas, la tierra tiembla, salta fuera del agujero,
+            // te lanza un pico en arco desde lo alto del salto y vuelve a caer en su agujero. En el aire se puede pisar.
+            // Aplastar a su lado mientras está escondido lo saca mareado (no hace daño y se puede pisar).
+    NEAR: 5 * T, WARN: 0.45, REST: 1.4, STUN: 2.5, JUMP: 640, GRAVITY: 1600, THROW: 9 * T,
+    create: (x, y) => ({ ...box(x + 3, y + 8, 26, 24), home: y + 8, vy: 0, state: 'hidden', t: 0, hidden: true, armed: false, face: -1, pp: {} }),
     set(e, state, t) { Object.assign(e, { state, t, hidden: state === 'hidden' || state === 'warn' }); },
+    target(e, w, range) {   // jugador vivo más cercano dentro del alcance
+      const [ex, ey] = center(e);
+      let best = null, bd = range;
+      for (const p of w.players) {
+        if (p.dead) continue;
+        const [px, py] = center(p), d = Math.hypot(px - ex, py - ey);
+        if (d < bd) { bd = d; best = p; }
+      }
+      return best;
+    },
+    throwPick(e, w, p) {
+      const [ex, ey] = center(e), [px] = center(p), dx = px - ex;
+      w.add('pick', ex, ey - 6, { vx: Math.max(-300, Math.min(300, dx / 0.8)), vy: -360 });
+      e.armed = false; e.face = Math.sign(dx) || e.face;
+    },
     update(e, w, dt) {
-      const M = ENTITIES.mole, [ex] = center(e), ground = e.y + e.h;
+      const M = ENTITIES.mole, [ex] = center(e), ground = e.home + e.h;
       for (const p of w.players) {   // aplastar al lado (o encima) mientras está escondido → sale mareado
         const was = e.pp[p.slot]; e.pp[p.slot] = !!p.pounding && !p.dead;
         if (e.hidden && was && !p.pounding && !p.dead && p.onGround && (p.gdir ?? 1) > 0
@@ -315,16 +337,21 @@ export const ENTITIES = {
           M.set(e, 'stunned', M.STUN); w.burst(ex, ground, '#a9744f', 10);
         }
       }
-      if (e.frozen > 0) { e.frozen -= dt; return; }
+      if (e.frozen > 0) { e.frozen -= dt; return; }   // congelado en el aire: se queda flotando como plataforma
       e.t -= dt;
       if (e.state === 'hidden') {
         if (e.t > 0) return;
-        const near = w.players.some(p => !p.dead && Math.abs(p.x + p.w / 2 - ex) < M.NEAR && Math.abs(p.y + p.h - ground) < 2 * T);
+        const near = w.players.some(p => !p.dead && Math.abs(p.x + p.w / 2 - ex) < M.NEAR && Math.abs(p.y + p.h - ground) < 3 * T);
         if (near) M.set(e, 'warn', M.WARN);
       } else if (e.state === 'warn') {
         if (Math.random() < 0.3) w.particles.push({ x: ex + (Math.random() - .5) * 20, y: ground - 4, vx: (Math.random() - .5) * 80, vy: -120, life: .3, color: '#a9744f', size: 3 });
-        if (e.t <= 0) { M.set(e, 'up', M.UP); w.burst(ex, ground, '#a9744f', 6); }
-      } else if (e.t <= 0) M.set(e, 'hidden', M.REST);   // 'up' o 'stunned': vuelve a esconderse
+        if (e.t <= 0) { M.set(e, 'jump', 0); Object.assign(e, { vy: -M.JUMP, armed: true }); w.burst(ex, ground, '#a9744f', 8); }
+      } else if (e.state === 'jump') {
+        const before = e.vy;
+        e.vy += M.GRAVITY * dt; e.y += e.vy * dt;
+        if (e.armed && before < 0 && e.vy >= 0) { const p = M.target(e, w, M.THROW); if (p) M.throwPick(e, w, p); else e.armed = false; }
+        if (e.vy > 0 && e.y >= e.home) { Object.assign(e, { y: e.home, vy: 0 }); M.set(e, 'hidden', M.REST); w.burst(ex, ground, '#a9744f', 5); }
+      } else if (e.t <= 0) M.set(e, 'hidden', M.REST);   // 'stunned': vuelve a esconderse
     },
     touch(e, p, w) {
       if (e.hidden) return;
@@ -336,17 +363,20 @@ export const ENTITIES = {
     },
     hit: ENEMY.hit,
     draw(ctx, e, t) {
-      const M = ENTITIES.mole, ground = e.y + e.h, cx = e.x + e.w / 2;
-      const rise = e.state === 'up' ? Math.min(1, (M.UP - e.t) * 8, e.t * 8 + .2)
-        : e.state === 'stunned' ? Math.min(1, (M.STUN - e.t) * 8) : 0;
-      if (rise > 0) {
-        const top = ground - e.h * rise;
-        ctx.save(); ctx.beginPath(); ctx.rect(e.x - 4, top - 4, e.w + 8, ground - top + 4); ctx.clip();
+      const M = ENTITIES.mole, ground = e.home + e.h, cx = e.x + e.w / 2;
+      const out = e.state === 'jump' ? 1 : e.state === 'stunned' ? Math.min(1, (M.STUN - e.t) * 8) : 0;
+      if (out > 0) {
+        const top = e.state === 'jump' ? e.y : ground - e.h * out, f = e.face ?? -1;
+        ctx.save(); ctx.beginPath(); ctx.rect(e.x - 14, top - 24, e.w + 28, ground - top + 24); ctx.clip();
+        if (e.armed) {   // el pico en alto, listo para lanzarlo
+          ctx.save(); ctx.translate(cx - f * 9, top + 6); ctx.rotate(-f * 0.5); drawPick(ctx); ctx.restore();
+        }
         ctx.fillStyle = '#8d5b3a'; ctx.beginPath(); ctx.ellipse(cx, top + 14, 12, 14, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ffa8a8'; ctx.beginPath(); ctx.arc(cx, top + 13, 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#6b4226'; ctx.fillRect(cx - 15, top + 14, 6, 4); ctx.fillRect(cx + 9, top + 14, 6, 4);   // bracitos
+        ctx.fillStyle = '#ffa8a8'; ctx.beginPath(); ctx.arc(cx + f * 2, top + 13, 3.5, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#212529';
         if (e.state === 'stunned') { ctx.font = 'bold 8px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('x  x', cx, top + 7); }
-        else { ctx.fillRect(cx - 6, top + 5, 3, 3); ctx.fillRect(cx + 3, top + 5, 3, 3); }
+        else { ctx.fillRect(cx - 6, top + 5, 3, 3); ctx.fillRect(cx + 3, top + 5, 3, 3); ctx.fillRect(cx - 7, top + 3, 4, 1); ctx.fillRect(cx + 3, top + 3, 4, 1); }   // cejas de enfado
         ctx.fillStyle = '#fff'; ctx.fillRect(cx - 3, top + 17, 6, 4);   // dientes
         ctx.restore();
         if (e.state === 'stunned') for (let i = 0; i < 3; i++) {   // estrellitas de mareo
@@ -354,10 +384,26 @@ export const ENTITIES = {
           ctx.fillStyle = '#ffd43b'; ctx.fillRect(cx + Math.cos(a) * 12 - 2, top - 4 + Math.sin(a) * 3 - 2, 4, 4);
         }
       }
-      const j = e.state === 'warn' ? (Math.random() - .5) * 3 : 0;   // montículo de tierra
+      const j = e.state === 'warn' ? (Math.random() - .5) * 3 : 0;   // montículo de tierra (el agujero)
       ctx.fillStyle = '#6b4226'; ctx.beginPath(); ctx.ellipse(cx + j, ground, 15, 6, 0, Math.PI, 0); ctx.fill();
       ctx.fillStyle = '#8d5b3a'; ctx.fillRect(cx - 7 + j, ground - 5, 3, 2); ctx.fillRect(cx + 4 + j, ground - 4, 3, 2);
       drawFrozen(ctx, e);
+    },
+  },
+
+  pick: {   // pico que lanza el topo: vuela en arco girando, hace daño al tocarlo y se rompe contra el suelo o una pared
+    create: (x, y, o) => ({ ...box(x - 8, y - 8, 16, 16), vx: o.vx, vy: o.vy, life: 3, spin: 0 }),
+    update(e, w, dt) {
+      e.vy += 1400 * dt; e.x += e.vx * dt; e.y += e.vy * dt; e.spin += dt * 14 * Math.sign(e.vx || 1);
+      const [cx, cy] = center(e);
+      if ((e.life -= dt) <= 0 || w.level.def(Math.floor(cx / T), Math.floor(cy / T)).solid || cy > w.level.h * T + 64) {
+        e.dead = true; w.burst(cx, cy, '#adb5bd', 5);
+      }
+    },
+    touch(e, p, w) { e.dead = true; w.hurt(p); },
+    draw(ctx, e) {
+      const [cx, cy] = center(e);
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(e.spin); drawPick(ctx); ctx.restore();
     },
   },
 
