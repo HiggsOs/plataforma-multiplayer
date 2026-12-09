@@ -20,7 +20,9 @@ export class Camera {
     const xs = targets.map(p => p.x + p.w / 2), ys = targets.map(p => p.y + p.h / 2);
     const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     const s = this.safe();
-    const base = Math.min(s.h / (T * 13), s.w / (T * 20));
+    // En celular vertical, ajustar al ancho dejaría mucho cielo vacío: se acerca hasta llenar el alto del nivel
+    // (sin mostrar menos de 11 bloques de ancho)
+    const base = Math.max(Math.min(s.h / (T * 13), s.w / (T * 20)), Math.min(s.h / (level.h * T), s.w / (T * 11)));
     const z = clamp(Math.min(s.w / (maxX - minX + T * 10), s.h / (maxY - minY + T * 7)), base * 0.45, base);
     const k = snap ? 1 : 1 - Math.exp(-dt * 6);
     this.zoom += (z - this.zoom) * k;

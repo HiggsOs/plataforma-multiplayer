@@ -200,7 +200,7 @@ Archivos: `manifest.webmanifest` (nombre, colores, íconos), `sw.js` (service wo
 
 ## Camino a celular
 
-1. Ya funciona en el navegador del celular con controles táctiles. La cámara encuadra al personaje en la zona que no tapan los botones (se miden de los botones reales de `index.html`); con el celular vertical, donde no queda espacio, usa toda la pantalla.
+1. Ya funciona en el navegador del celular con controles táctiles. La cámara encuadra al personaje en la zona que no tapan los botones (se miden de los botones reales de `index.html`); con el celular vertical se acerca para llenar el alto del nivel y deja el suelo sobre todos los botones. Lo que se ve fuera del mundo (bajo los botones o a los lados) continúa el borde del nivel, así no parece recortado.
 2. Para publicarlo en las tiendas: envolverlo con Capacitor (el mismo código, como app nativa).
 3. En línea ya funciona con el servidor de salas; en el celular basta con abrir la URL del servidor.
 # plataforma-multiplayer

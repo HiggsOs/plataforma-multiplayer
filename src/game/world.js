@@ -191,9 +191,16 @@ export class World {
     const cam = this.camera; cam.vw = view.w; cam.vh = view.h; cam.inset = view.inset;
     cam.apply(ctx, view);
     const [x0, y0, x1, y1] = cam.tileBounds(), L = this.level;
-    // Lo que se ve fuera del mundo bajo los botones táctiles: tierra abajo, sin nada a los lados
-    const vr = cam.worldRect(), LH = L.h * T;
-    if (vr.y1 > LH) { ctx.fillStyle = '#2a3150'; ctx.fillRect(vr.x0, LH, vr.x1 - vr.x0, vr.y1 - LH); }
+    // Lo que se ve fuera del mundo (bajo los botones táctiles o a los lados del nivel): el borde sigue hacia afuera
+    // (suelo como suelo, lava como lava, los huecos siguen vacíos), así el nivel no parece recortado
+    const edge = (tx, ty) => [Math.max(0, Math.min(L.w - 1, tx)), Math.max(0, Math.min(L.h - 1, ty))];
+    const ext = { get: (tx, ty) => L.get(...edge(tx, ty)), def: (tx, ty) => L.def(...edge(tx, ty)) };
+    for (let ty = Math.max(0, y0); ty <= y1; ty++)
+      for (let tx = x0; tx <= x1; tx++) {
+        if (L.inside(tx, ty)) continue;
+        const ch = ext.get(tx, ty), d = TILES[ch] ?? {}, fill = d.deadly || d.acid ? ch : d.solid ? '#' : null;
+        if (fill) drawTile(ctx, fill, tx * T, ty * T, { level: ext, tx, ty, t: this.t });
+      }
     for (let ty = Math.max(0, y0); ty <= Math.min(L.h - 1, y1); ty++)
       for (let tx = Math.max(0, x0); tx <= Math.min(L.w - 1, x1); tx++) {
         const ch = L.get(tx, ty);
