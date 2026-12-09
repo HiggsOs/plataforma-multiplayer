@@ -371,11 +371,29 @@ console.log('✓ un golpe con poder quita el poder en vez de matar');
 
   const w2 = new World(lvl, [{ device: 'b', char: 0 }]);
   const q = w2.players[0], m2 = w2.entities.find(e => e.type === 'mole');
-  Object.assign(q, { x: m2.x - 2 * 32 });
-  run(w2, 10, () => idle); assert.equal(m2.state, 'warn', 'cerca, la tierra tiembla antes de salir');
-  run(w2, 30, () => idle); assert.equal(m2.state, 'up', 'después del aviso, asoma');
-  run(w2, 120, () => idle); assert.notEqual(m2.state, 'up', 'después de un rato se vuelve a esconder');
-  console.log('✓ topo: asoma al acercarte, aplastar lo saca mareado y se puede pisar');
+  Object.assign(q, { x: m2.x - 4 * 32, invuln: 99 });
+  run(w2, 10, () => idle); assert.equal(m2.state, 'warn', 'a unos bloques, la tierra tiembla antes de salir');
+  run(w2, 25, () => idle); assert.equal(m2.state, 'jump', 'después del aviso, salta fuera del agujero');
+  assert(m2.y < m2.home - 32 && !m2.hidden, 'en el aire está a la vista (y se le puede pisar o disparar)');
+  let pick = null;
+  for (let f = 0; f < 60 && !pick; f++) { run(w2, 1, () => idle); pick = w2.entities.find(e => e.type === 'pick'); }
+  assert(pick && pick.vx < 0, 'desde lo alto del salto lanza un pico hacia el jugador');
+  run(w2, 60, () => idle);
+  assert(m2.state === 'hidden' && m2.y === m2.home, 'después cae en su agujero y se vuelve a esconder');
+
+  // el pico hace daño
+  const w3 = new World(lvl, [{ device: 'b', char: 0 }]), r = w3.players[0];
+  Object.assign(r, { invuln: 0 });
+  w3.add('pick', r.x + r.w / 2, r.y + r.h / 2, { vx: 0, vy: 0 }); run(w3, 1, () => idle);
+  assert(r.dead, 'el pico hace daño al tocarlo');
+
+  // en el aire se le puede pisar
+  const w4 = new World(lvl, [{ device: 'b', char: 0 }]), s4 = w4.players[0], m4 = w4.entities.find(e => e.type === 'mole');
+  Object.assign(s4, { x: m4.x - 4 * 32, invuln: 99 }); run(w4, 34, () => idle);
+  assert.equal(m4.state, 'jump');
+  Object.assign(s4, { x: m4.x + 2, y: m4.y - s4.h - 4, vx: 0, vy: 300, invuln: 0 }); run(w4, 3, () => idle);
+  assert(!w4.entities.includes(m4) && !s4.dead, 'en el aire se le puede pisar');
+  console.log('✓ topo: salta al acercarte y lanza un pico; en el aire se pisa; aplastar lo saca mareado');
 }
 
 // Cañón: bloque sólido que dispara hacia donde apunta; sus balas se pueden pisar
