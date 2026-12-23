@@ -1,0 +1,275 @@
+import { T } from '../game/tiles.js';
+import { World } from '../game/world.js';
+import { heights } from './motion.js';
+import { HarborCamera } from './camera.js';
+import { chapter, stages, later, crew, doors, platforms, isWalkway, zoneWidth } from './route.js';
+import { center, feet, clamp, resetFighter, updateFighter, updateShots } from './combat.js';
+import { createThreats, updateThreats } from './threats.js';
+import { arenas, state } from './boss-patterns.js';
+import { capacity, rescueDrones, nearbyDrone, repair, fly } from './rescue.js';
+
+export * from './route.js';
+
+const guarding = step => step === 'route' ? 'beacon' : step;
+const halo = '#9effeb';
+
+function close(p,{ x,y }) {
+  return !p.dead && p.onGround && Math.abs(center(p)-(x+.5)*T)<T*1.38 && Math.abs(feet(p)-y*T)<T*.6;
+}
+
+export function atTarget(world,{ step }) {
+  return world.players.some(p => close(p,stages[step]));
+}
+
+export function checkpoint(world,progress) {
+  const [x,y] = stages[progress.step].spawn;
+  const old = world.progress;
+  world.progress = progress;
+  world.spawn = { x:(x+.5)*T,y:y*T };
+  world.segments = platforms(progress);
+  for (const segment of world.segments) {
+    const [i,j,n] = segment;
+    for (let x=i;x<i+n;x++) world.level.set(x,j,isWalkway(segment) ? '=' : '#');
+  }
+  if (old) {
+    world.changed = world.t;
+    world.previous = old.step;
+    world.sound('activate',world.spawn.x);
+    for (const p of world.players) {
+      if (p.dead) continue;
+      const max = progress.step === 'prototype' || progress.step === 'witness';
+      p.hp = max ? p.capacity : Math.min(p.capacity,p.hp+1);
+      world.effect('ring',center(p),feet(p)-10,halo,1,.42);
+    }
+    if (progress.k17 && !old.k17 && progress.k17 !== 'left') {
+      world.mechanic.lift = .001;
+      world.sound('sisu',world.mechanic.x);
+    }
+    if (progress.step === 'return') world.carrier = world.user ?? 0;
+  }
+  world.syncDoors(0,!old);
+  world.frameArena();
+}
+
+// Extiende únicamente la partida local de campaña. La física y los controles
+// que usan los mundos del editor y las salas de red siguen su propio flujo.
+class Mission extends World {
+  constructor(progress,roster) {
+    const zone = chapter(progress.step);
+    super({ rows:Array(13).fill('.'.repeat(zoneWidth(zone))) },roster);
+    this.zone = zone;
+    this.camera = new HarborCamera();
+    this.freeze = 0;
+    this.changed = -10;
+    this.fxTime = 0;
+    this.platforms = []; // Los compañeros pueden atravesarse durante la pelea.
+    this.shots = [];
+    this.effects = [];
+    this.gates = doors[zone].map(([key,x,y]) => ({ key,x,y,open:false,lift:0 }));
+    this.drones=rescueDrones(progress);
+    this.mechanic = {
+      x:(stages.robot.x+.5)*T, y:stages.robot.y*T, lift:['sisu','reset'].includes(progress.k17) ? 1 : 0,
+      moving:0, facing:-1, jet:0, rescued:0,
+    };
+    this.carrier = 0;
+    createThreats(this,progress);
+    checkpoint(this,progress);
+    for (const p of this.players) {
+      p.index = roster[p.slot].char;
+      p.capacity=capacity(progress);
+      p.h = heights[p.index]-3;
+      p.color = crew[p.index].color;
+      p.abilities = p.abilities.filter(a => a !== 'dash' && a !== 'groundPound');
+      this.spawnFighter(p);
+      p.invuln=0;
+    }
+    if (progress.k17 === 'sisu') Object.assign(this.mechanic,{ x:this.spawn.x-42,y:this.spawn.y });
+    this.camera.follow(this.players,this.level,0,true);
+  }
+
+  spawnFighter(p) {
+    super.place(p);
+    const slot = p.slot-(this.players.length-1)/2;
+    const pos = this.spawn.x+slot*29;
+    const safe = x => this.level.standable(x,this.spawn.y) &&
+      !this.level.def(Math.floor((x+p.w/2)/T),Math.floor(this.spawn.y/T)-1).solid;
+    if (safe(pos)) p.x = pos-p.w/2;
+    else p.x = this.spawn.x-p.w/2;
+    p.facing = this.progress.step === 'cell' ? -1 : 1;
+    resetFighter(p);
+  }
+
+  active(e) { return guarding(this.progress.step) === e.step; }
+  cleared(step) { return !this.enemies.some(e => e.step === guarding(step) && e.hp>0); }
+
+  get duel() {
+    if (this.progress.step==='prototype') return this.boss;
+    if (this.progress.step==='witness') return this.witness;
+    return null;
+  }
+  get duelOver() {
+    const b=this.duel;
+    return !b || (b.state==='down' && b.elapsed>=b.duration);
+  }
+
+  canUse(p) {
+    const step = this.progress.step;
+    return !this.spar && !!stages[step].use && close(p,stages[step]) && this.cleared(step);
+  }
+
+  use(p) {
+    const drone=nearbyDrone(this,p);
+    if (drone) repair(this,drone);
+    else if (this.canUse(p)) this.request=p;
+    else return false;
+    return true;
+  }
+
+  syncDoors(dt,snap=false) {
+    const {step} = this.progress;
+    for (const gate of this.gates) {
+      const { key,x,y } = gate;
+      const open = later(step,key) || ((stages[key].auto || key==='robot') && this.cleared(key)
+        && (key!==step || this.duelOver));
+      if (snap || gate.open!==open) {
+        gate.open = open;
+        if (snap) gate.lift = open ? 1 : 0;
+        else this.sound('door',x*T);
+        for (let j=0;j<y;j++) this.level.set(x,j,open ? '.' : '#');
+      }
+      if (open) gate.lift=Math.min(1,gate.lift+dt*2.2);
+    }
+  }
+
+  frameArena() {
+    const step = this.progress.step;
+    this.camera.high = step==='cell' || step==='return' || step==='route';
+    this.camera.duel = this.duel?.engaged ? this.duel : null;
+    this.camera.sentries=this.enemies.filter(e=>e.sentry && e.hp && this.active(e) && e.state!=='idle');
+  }
+
+  sound(id,x,variant=0) { this.onSound?.(id,x,variant); }
+  effect(kind,x,y,color,dir,duration,extra) {
+    this.effects.push({kind,x,y,color,dir,duration,life:duration,...extra});
+  }
+  burst(x,y,color,count,dir=0) {
+    for (let i=0;i<count;i++) {
+      const a = i*2.4+this.t, v = 42+Math.random()*141;
+      this.particles.push({x,y,color,vx:(dir*.53+Math.cos(a))*v,vy:Math.sin(a)*v-56,life:.16+Math.random()*.29});
+    }
+  }
+  disable(e) {
+    e.state='down'; e.elapsed=0; e.duration=.65;
+    this.burst(e.x,e.y-e.h*.44,'#ffe8ad',18);
+    this.progress = { ...this.progress,fallen:{...this.progress.fallen,[e.id]:e.x/T} };
+    this.dirty = true;
+    if (e.kind==='boss') {
+      state(e,'down',arenas.boss.end);
+      e.shock=1;
+      this.sound('silence',e.x);
+      this.camera.shake=4;
+    }
+    if (e.kind==='pin') {
+      for (const anchor of this.enemies) if (anchor.kind==='pin') anchor.exposed=false;
+      this.sound('unlock',e.x);
+    }
+  }
+
+  // Un cuerpo averiado primero se pliega. La reconstrucción se anuncia en
+  // el punto de control y los rivales ya desactivados conservan su posición.
+  knockOut(p,fall=false) {
+    Object.assign(p,{dead:true,respawnT:1.14,fall,attack:null,dashing:false,hp:0});
+    this.deaths++;
+    this.sound(fall ? 'splash' : 'shutdown',center(p));
+    this.effect('ring',center(p),Math.min(12*T,feet(p)),p.color,1,.5);
+    if (this.players.every(q => q.dead)) this.resetPending=true;
+  }
+  hurt(p) { if (!p.dead) this.knockOut(p,true); }
+  revive(p) {
+    if (this.resetPending) {
+      createThreats(this,this.progress);
+      this.mechanic.rescued=0;
+      this.shots.length=0;
+      this.resetPending=false;
+    }
+    this.spawnFighter(p);
+    this.effect('revive',center(p),feet(p),halo,1,.58);
+    this.sound('revive',center(p));
+  }
+
+  followMechanic(dt) {
+    const m = this.mechanic;
+    m.reset=this.progress.k17==='reset';
+    m.sitting=this.progress.k17!=='sisu';
+    if (m.lift) m.lift = Math.min(1,m.lift+dt*1.38);
+    if (this.progress.k17!=='sisu' || m.lift<1) return;
+    const p = this.players.find(p => !p.dead);
+    if (!p) return;
+    // Sisu acompaña a pie y usa una tobera corta en los huecos. Se queda
+    // en el refugio de la entrada mientras pelea el Prototipo.
+    let desired = center(p)-p.facing*51;
+    if (this.progress.step === 'prototype') desired = Math.min(desired,75.2*T);
+    desired = clamp(desired,T,(this.level.w-1)*T);
+    const move = clamp((desired-m.x)*dt*4.8,-dt*347,dt*347);
+    m.sitting=Math.abs(move)<.1;
+    m.x += move;
+    if (Math.abs(move)>.2) m.facing = Math.sign(move);
+    m.moving += Math.abs(move)*.09;
+    const floor = this.segments.find(([x,,n]) => m.x>=x*T && m.x<=(x+n)*T);
+    const y = floor ? floor[1]*T : Math.min(10*T,p.baseY)-35;
+    m.y += clamp((y-m.y)*dt*12,-dt*295,dt*248);
+    m.jet = floor && Math.abs(y-m.y)<4 ? 0 : 1;
+    if (!m.rescued && this.progress.step==='prototype' && p.hp===1) {
+      m.rescued=1;
+      p.hp++;
+      this.effect('ring',center(p),feet(p)-15,halo,1,.49);
+      this.sound('sisu',m.x);
+    }
+  }
+
+  update(dt,input) {
+    this.fxTime+=dt;
+    this.request=null;
+    if (this.freeze>0) {
+      // No perder un botón pulsado en los fotogramas de impacto.
+      for (const p of this.players) for (const [action,press] of Object.entries(input.ctrl(p.device).pressed)) {
+        if (press) p.queued[action]=true;
+      }
+      this.freeze-=dt;
+      return;
+    }
+    this.time+=dt;
+    this.t+=dt;
+    for (const p of this.players) {
+      updateFighter(this,p,input.ctrl(p.device),dt);
+      if (p.dead) continue;
+      // La barrera continúa por encima de la cuadrícula, incluso al combinar
+      // un doble salto y una esquiva desde la pasarela alta.
+      const closed=this.gates.find(g => !g.open);
+      if (closed && p.x+p.w>closed.x*T) { p.x=closed.x*T-p.w; p.vx=0; }
+    }
+    updateShots(this,dt);
+    updateThreats(this,dt);
+    this.followMechanic(dt);
+    if (!this.zone) fly(this,dt);
+    this.syncDoors(dt);
+    const {step}=this.progress;
+    if (stages[step].auto && this.cleared(step)) {
+      this.request = this.duelOver && this.players.find(p => !p.dead &&
+        (!['yard','seal'].includes(step) || center(p)>=stages[step].x*T));
+    }
+    if (this.request) this.user=this.request.slot;
+    for (const q of this.particles) {
+      q.vy+=568*dt; q.x+=q.vx*dt; q.y+=q.vy*dt; q.life-=dt;
+    }
+    this.particles=this.particles.filter(q => q.life>0);
+    this.effects=this.effects.filter(f => (f.life-=dt)>0);
+    this.frameArena();
+    const live = this.players.filter(p => !p.dead);
+    this.camera.follow(live.length ? live : this.players,this.level,dt);
+  }
+}
+
+export function createMission(progress,players) {
+  return new Mission(progress,players);
+}

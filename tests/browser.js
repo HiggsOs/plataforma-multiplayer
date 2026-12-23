@@ -8,6 +8,9 @@ import { tmpdir, homedir } from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
 import { server, wss } from '../server.js';
+import { testDuels } from './duels-browser.js';
+import { testCombat } from './combat-browser.js';
+import { testSentries } from './sentries-browser.js';
 
 const pw = path.join(homedir(), '.cache/ms-playwright');
 const chrome = process.env.CHROME ?? (existsSync(path.join(pw, 'chrome-wrap.sh')) ? path.join(pw, 'chrome-wrap.sh')
@@ -84,6 +87,9 @@ try {
   assert.equal(await A.ev(`net.members.includes(${idb})`), false);
   assert.equal(await A.ev(`net.linkTo(${idb})`), 'server');
   console.log('✓ conexión directa: al irse un jugador se cierra su conexión');
+  await testDuels(A);
+  await testCombat(A);
+  await testSentries(A);
   for (const t of [A, B, C]) t.close();
 } finally {
   ch.kill(); for (const c of wss.clients) c.terminate(); wss.close(); server.close();

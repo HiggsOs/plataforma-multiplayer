@@ -1,6 +1,7 @@
 import { Input } from './core/input.js';
 import { decodeLevel } from './core/storage.js';
 import { MenuScene } from './scenes/menu.js';
+import { CampaignScene } from './campaign/scene.js';
 import { LobbyScene } from './scenes/lobby.js';
 import { PlayScene } from './scenes/play.js';
 import { EditorScene } from './scenes/editor.js';
@@ -10,7 +11,7 @@ import { RoomScene } from './scenes/room.js';
 import { NetClientScene } from './scenes/netplay.js';
 
 // Las escenas se piden por nombre: ninguna escena importa a otra (sin dependencias circulares).
-const SCENES = { menu: MenuScene, worlds: WorldsScene, lobby: LobbyScene, play: PlayScene, editor: EditorScene,
+const SCENES = { menu: MenuScene, campaign: CampaignScene, worlds: WorldsScene, lobby: LobbyScene, play: PlayScene, editor: EditorScene,
   online: OnlineScene, room: RoomScene, netclient: NetClientScene };
 
 const canvas = document.getElementById('game');
@@ -59,4 +60,7 @@ const shared = code && await decodeLevel(code).catch(() => null);
 // ¿Llegó por una invitación a una sala?  index.html?room=CODIGO
 const room = new URLSearchParams(location.search).get('room');
 if (room) app.go('online', { code: room });
+else if (location.hash==='#practica') app.go('campaign',{ duels:true,training:true });
+else if (location.hash==='#centinelas') app.go('campaign',{ duels:true,patrols:true });
+else if (location.hash==='#duelos') app.go('campaign',{ duels:true });
 else app.go('menu', { shared });

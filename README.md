@@ -1,6 +1,6 @@
 # PMaker — prototipo de platform maker cooperativo (1–4 jugadores)
 
-HTML5 Canvas + JavaScript puro en el navegador, sin build. Un servidor Node pequeño sirve el juego y las salas en línea.
+HTML5 Canvas, Three.js y JavaScript en el navegador, sin build. Un servidor Node pequeño sirve el juego y las salas en línea.
 
 ## Correr
 
@@ -14,9 +14,45 @@ Abrir http://localhost:8000. Pruebas sin navegador: `npm test`. Prueba de la con
 Sin el servidor (por ejemplo, con `python3 -m http.server`) funciona todo menos el modo en línea.
 Los mundos también se comparten con un enlace (`...#lvl=...`) que lleva el mundo entero comprimido.
 
+## STILL FIVE · Campaña
+
+Abre **Campaña**, elige un retrato y pulsa **Iniciar misión**. Puerto Áureo abarca el prólogo y el primer capítulo para 1 a 4 jugadores locales. Para unirse, pulsa saltar en cada dispositivo durante la selección.
+
+En [Duelos](http://localhost:8000/#duelos) puedes enfrentarte directamente al Testigo y al Prototipo. Elige **Normal** o **Desafío**, un operativo y un rival. Cada intento empieza con cinco cargas de salud y conserva intacta la partida de campaña. En el selector, **S** cambia de rival, **E** alterna la dificultad y **Enter** inicia el combate.
+
+En [Práctica](http://localhost:8000/#practica) puedes probar las cuatro técnicas contra un blanco mecánico. Pulsa **1–4** o toca un retrato para cambiar de operativo y **R** para reiniciar. El contador separa los impactos del daño. La barra bajo el combo se llena cuando la técnica vuelve a estar disponible.
+
+| Acción | Teclado izquierdo | Teclado derecho | Mando | Táctil |
+| --- | --- | --- | --- | --- |
+| Mover | A / D | ← / → | Palanca | ◀ / ▶ |
+| Saltar | Espacio o W | ↑ | A | ↑ |
+| Atacar | E | Coma | B | ✦ |
+| Especial | Q | M o 3 numérico | Y | ◆ |
+| Esquivar | Shift izquierdo | Shift derecho | X | » |
+| Parar o usar | S | ↓ | ↓ | ◇ |
+
+Mantén el ataque para encadenar tres golpes o pulsa de nuevo al conectar para acelerar los dos primeros. Pulsa abajo justo antes del impacto para interrumpir una embestida o devolver un disparo. En el aire, abajo y ataque permiten rebotar sobre el rival. Cerca de un dispositivo, el mismo botón de abajo lo activa. La pausa muestra los controles de cada integrante y la mezcla de música y efectos.
+
+| Operativo | Combo con teclado izquierdo | Efecto |
+| --- | --- | --- |
+| Indar | E → E → Q | El ariete cargado rompe la guardia del custodio. |
+| Kaiku | E → E → Q → E | Dos ráfagas al despegar preparan un disparo perforante en el aire. |
+| Tsugu | E → E → E → Q | La llave marca al rival y la torreta prioriza ese blanco. |
+| Limen | Q → E → E → E | El campo atrae enemigos y el tercer golpe lo hace implosionar. |
+
+Consulta la [guía de técnicas](docs/combate-still-five.md) para los picados, las ventanas de enlace y el juego en equipo.
+
+Contra los jefes, el rombo turquesa señala el momento de atacar. La línea bajo la barra indica cuánto dura la apertura. Los dos segmentos de la barra del Testigo corresponden a los anclajes de la izquierda y la derecha. Las dos marcas del Prototipo indican dónde se desprenden las placas.
+
+En la selección de operativos puedes comparar **Bocetos**, **Reposo**, **Carrera**, **Salto** y **Combate**. El juego y las vistas previas comparten el dibujo articulado de cada personaje.
+
+Las elecciones y el último punto de control se guardan en el navegador, aparte de las partidas de juego libre. **Nueva campaña** permite probar otra ruta. En la [guía de campaña](docs/campana-still-five.md) se explican las decisiones, el alcance de la demo y el arco de los siete capítulos. Los [bocetos](docs/arte-still-five.md) incluyen al equipo, K-17 y las dos panorámicas.
+
+Con WebGL 2, Three.js dibuja las dos Peregrinas y el atracadero. La campaña también se puede jugar en Canvas 2D. Web Audio genera la música y los efectos en el navegador.
+
 ## En línea: salas
 
-**🌐 En línea** en el menú:
+**En línea** en el menú:
 
 - **Crear sala 🌍 pública**: aparece en la lista de salas públicas y cualquiera puede entrar.
 - **Crear sala 🔒 privada**: no aparece en ninguna lista; sólo se entra con el **código** de 5 letras o con el enlace de **🔗 Invitar** (`...?room=CODIGO`), que entra directo a la sala.
@@ -84,7 +120,7 @@ Las salas viven en memoria: reiniciar el contenedor cierra las salas abiertas. L
 
 ## Partidas y mundos desbloqueados
 
-**Jugar** abre 3 ranuras de partida. En cada una puedes **continuar**, empezar una **nueva** o **borrarla**.
+**Jugar mundos** abre 3 ranuras de partida. En cada una puedes **continuar**, empezar una **nueva** o **borrarla**.
 
 - Al empezar sólo está desbloqueado el primer mundo. **Completar un mundo desbloquea el siguiente.**
 - En la pantalla de mundos eliges cualquiera de los desbloqueados, para avanzar o para repetir y mejorar tus récords (mejor tiempo, más monedas, menos muertes). El siguiente por jugar aparece resaltado.

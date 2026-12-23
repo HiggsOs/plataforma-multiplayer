@@ -1,0 +1,293 @@
+.sf {
+  --paper: #fff2d9;
+  --teal: #89f4e1;
+  --ink: #10232c;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: var(--paper);
+}
+.sf small { display: block; font: 700 12px/1.5 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .18em; color: var(--teal); }
+.sf button { color: inherit; background: transparent; border-radius: 2px; font-weight: 600; text-align: left; }
+.sf button:hover, .sf button:focus-visible { color: var(--teal); background: #ffffff12; outline-color: var(--teal); }
+.sf .primary { color: var(--ink); background: var(--teal); font-weight: 800; padding: 14px 22px;
+  display: flex; align-items: center; justify-content: space-between; gap: 26px; clip-path: polygon(0 0,100% 0,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%); }
+.sf .primary:hover, .sf .primary:focus-visible { background: var(--paper); color: var(--ink); }
+.primary span { font-size: 1.4em; line-height: 1; }
+.home, .briefing, .curtain { position: absolute; inset: 0; display: flex; overflow: auto; touch-action: pan-y; }
+.home, .briefing {
+  background: linear-gradient(90deg,#061721f7, #061a26cf 27%, #0b202b47 52%, transparent 78%),
+    linear-gradient(0deg,#041722c7,transparent 24%), url(art/bahia.webp) center / cover;
+}
+.home-content { margin: auto 0 auto 8vw; padding: 9vh 0; }
+.wordmark { position: relative; width: max-content; margin-bottom: clamp(44px,8vh,92px); }
+.wordmark h1 { font: 900 clamp(42px,6.6vw,126px)/1 "Arial Black",system-ui,sans-serif; letter-spacing: -.045em; transform: scaleY(1.13); }
+.wordmark::before { content: ''; position: absolute; width: 53%; height: 120%; left: 24%; top: -27%;
+  border-radius: 50%; border-top: 3px solid; clip-path: inset(0 0 75%); }
+.wordmark i { position: absolute; width: 60%; height: 50%; left: 20%; top: 104%; background: var(--teal);
+  clip-path: polygon(0 16%,48% 23%,50% 0,52% 23%,100% 16%,53% 47%,50% 100%,47% 47%); }
+.home nav { display: flex; flex-direction: column; width: clamp(248px,24vw,380px); }
+.home nav button { font-size: clamp(16px,2.2vh,22px); padding: 9px 0; }
+.home nav button:hover { background: transparent; }
+.home nav .primary { font-size: clamp(19px,2.8vh,30px); padding: 14px 22px; }
+.home nav .primary:hover { background: var(--paper); }
+.home nav small { padding-bottom: 10px; margin: 4vh 0 6px; border-bottom: 1px solid #eee3ca59; color: #cbd8d4; }
+.location { position: absolute; bottom: 6vh; right: 5vw; text-align: right; font-size: 14px; text-shadow: 0 2px 5px #031117; }
+.location small { font-size: 16px; color: var(--paper); margin-bottom: 4px; }
+.briefing { background-image: linear-gradient(95deg,#051a25fa,#0a1c2599),url(art/bahia.webp); padding: 4vh 5vw; }
+.dossier { margin: auto; width: min(910px,100%); }
+.sf h2 { font-size: clamp(25px,3.5vw,42px); letter-spacing: -.035em; line-height: 1.07; margin: 12px 0; text-wrap: balance; }
+.sf p { line-height: 1.55; text-wrap: pretty; }
+.roster { display: grid; grid-template-columns: repeat(4,1fr); gap: 1.2vw; margin: 3vh 0; }
+.roster button { position: relative; padding: 0 0 12px; background: #091923db; border-bottom: 4px solid var(--accent); }
+.roster button[aria-pressed=true] { outline: 2px solid var(--teal); outline-offset: 3px; }
+.roster strong, .roster span { display: block; padding: 0 9%; }
+.roster strong { font-size: clamp(16px,2.3vw,24px); margin: 8px 0 2px; }
+.roster span, .controls { font-size: 14px; color: #e1e8e6; }
+.roster b { position: absolute; top: 0; left: 0; background: var(--ink); color: var(--teal); padding: 6px; font: bold 14px monospace; }
+.roster b:empty { display: none; }
+.portrait { background: #f8e3c9 url(art/equipo.webp) no-repeat; background-size: 505% auto; aspect-ratio: .89; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3vh; }
+.actions .primary { margin-left: auto; }
+.curtain { background: #06121c87; padding: 4vh 4vw; }
+.transmission { margin: auto; background: #0b1e28f7; border-top: 3px solid var(--teal); width: min(590px,100%); box-shadow: 0 12px 80px #03121b7a; }
+.transmission:has(img) { width: min(900px,100%); display: grid; grid-template-columns: 40% 1fr; }
+.transmission img { width: 100%; height: 100%; object-fit: cover; object-position: left; min-height: 0; }
+.message { padding: clamp(20px,3vw,36px); }
+.message p { margin: 14px 0; color: #e4e7e3; }
+.message p b { color: #ffbf86; display: block; font-size: 13px; }
+.message button { display: block; background: #21414a; padding: 12px 16px; width: 100%; margin-top: 8px; }
+.message button:only-of-type, .message button:focus, .message button:hover { background: var(--teal); color: var(--ink); }
+.message button:only-of-type:hover { background: var(--paper); }
+.message button span { display: block; font-size: .88em; font-weight: 400; margin-top: 3px; }
+.home, .briefing { background-size: cover; background-position: center; }
+@media (max-width: 640px) {
+  .home { background-image: linear-gradient(90deg,#051721ed,#061b2477), url(art/bahia.webp); }
+  .location { display: none; }
+  .transmission:has(img) { display: block; }
+  .transmission img { height: 150px; object-position: center 28%; }
+  .roster { gap: 10px; grid-template-columns: repeat(2,1fr); }
+  .portrait { aspect-ratio: 1.36; }
+  .roster span, .controls { font-size: 12px; }
+  .actions button { font-size: 14px; padding: 10px; }
+}
+@media (max-height: 530px) and (min-width: 641px) {
+  .home-content { display: flex; gap: 8vw; align-items: center; padding: 3vh 0; }
+  .wordmark h1 { font-size: 5.6vw; }
+  .location { right: auto; left: 8vw; text-align: left; }
+  .home nav button { padding: 6px 0; }
+  .portrait { aspect-ratio: 1.6; }
+  .roster { margin: 12px 0; }
+  .roster span, .controls, .sf p { font-size: 13px; }
+  .sf h2 { font-size: 22px; margin: 6px 0; }
+  .briefing, .curtain { padding-block: 8px; }
+  .actions { margin-top: 6px; }
+  .actions button, .actions .primary, .message button { font-size: 14px; padding: 8px 12px; }
+  .message { padding: 12px 18px; }
+  .message p { margin: 6px 0; }
+  .message p b { display: inline; margin-right: 5px; }
+}
+.studies { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2vh; }
+.studies button { padding: 7px clamp(7px,1vw,15px); font-size: 14px; background: #142932; }
+.studies [aria-pressed=true] { color: var(--ink); background: var(--teal); }
+.studies + .roster { margin-top: 1.6vh; }
+.study { position: relative; background: radial-gradient(ellipse at 49% 37%,#ffeccd,#b4937b); }
+.study canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+@media (max-height: 530px) and (min-width: 641px) {
+  .studies { margin-top: 5px; }
+  .studies button { padding: 4px 9px; }
+}
+.mission-tools { display: flex; gap: 5px; right: 16px; top: 14px; }
+.sf.mission-tools button { background: #061b25da; color: #ffeccb; width: 38px; height: 38px; padding: 0;
+  font-size: 15px; text-align: center; border-radius: 50%; border: 1px solid #f7cf8f44; }
+.sf.mission-tools button:hover { background: #20353e; }
+.sf.mission-tools .sound { position: relative; }
+.sound::before { content: ""; position: absolute; left: 10px; top: 11px; width: 10px; height: 14px;
+  background: currentColor; clip-path: polygon(0 32%,36% 32%,100% 0,100% 100%,36% 68%,0 68%); }
+.sound::after { content: ""; position: absolute; right: 9px; top: 13px; width: 4px; height: 10px;
+  border-radius: 0 14px 14px 0; border-right: 2px solid; }
+.sound.muted::after { transform: rotate(43deg); border: none; top: 6px; height: 23px; border-radius: 1px; width: 2px;
+  background: #ff946f; right: 16px; box-shadow: 1px 1px 0 #061b25; }
+.mix { display: flex; gap: 18px; justify-content: space-between; margin: 14px 0 20px; }
+.mix label { display: grid; gap: 6px; font-size: 14px; width: 48%; color: var(--teal); }
+.mix input { width: 100%; padding: 0; accent-color: var(--teal); }
+#ui:has(.mission-tools) + #touch button { background: #061c28b0; border: 1px solid #fdedd599;
+  width: 65px; height: 65px; font: 600 23px/1 system-ui; padding: 0; color: #fff0d0; }
+#ui:has(.mission-tools) + #touch button:active { background: #79efdc99; }
+#ui:has(.mission-tools) + #touch [data-a=power] { background: #60382bc4; border-color: #f6b472; font-size: 32px; }
+#ui:has(.mission-tools) + #touch [data-a=jump] { bottom: 28px !important; }
+#ui:has(.mission-tools) + #touch [data-a=special] { right: 20px; bottom: 118px; color: var(--light,#9dffeb);
+  border-color: currentColor; font-size: 30px; background: #0a2836da; }
+#ui:has(.mission-tools) + #touch [data-a=special].charging { color: #82989f; }
+#touch [data-a=special]::after { content: ""; position: absolute; inset: 2px; border-radius: 50%;
+  background: conic-gradient(var(--light) var(--charge), transparent 0);
+  mask: radial-gradient(transparent 62%, black 64%); pointer-events: none; }
+@media (max-height: 530px) {
+  .mission-tools { top: 8px; right: 10px; }
+  .mix { margin: 8px 0; }
+  .mix label { grid-template-columns: auto 1fr; align-items: center; font-size: 12px; }
+  .mix input { height: 16px; }
+}
+@media (max-width: 530px) {
+  .studies button { font-size: 12px; padding: 7px; }
+  .mission-tools { top: 9px; right: 10px; }
+  #ui:has(.mission-tools) + #touch button { width: 60px; height: 60px; }
+  #ui:has(.mission-tools) + #touch [data-a=power],
+  #ui:has(.mission-tools) + #touch [data-a=dash] { right: 84px !important; }
+  #ui:has(.mission-tools) + #touch [data-a=right] { left: 84px !important; }
+  #ui:has(.mission-tools) + #touch [data-a=down] { left: 50px !important; }
+  #ui:has(.mission-tools) + #touch [data-a=power],
+  #ui:has(.mission-tools) + #touch [data-a=special] { bottom: 98px !important; }
+  #ui:has(.mission-tools) + #touch [data-a=jump],
+  #ui:has(.mission-tools) + #touch [data-a=special] { right: 14px !important; }
+}
+
+.home nav .duel-link { padding: 13px 0; color: #fff0cc; }
+.duel-menu { background-image: linear-gradient(110deg,#04141ced,#061323b0),url(art/bahia.webp); }
+.duel-menu .dossier { width: min(940px,100%); }
+.duel-heading, .duel-name { display: flex; align-items: center; justify-content: space-between; }
+.duel-heading button { border: 1px solid #9dd1cd55; font-size: 14px; white-space: nowrap; }
+.difficulty { margin: 0 15px 0 auto; display: flex; }
+.sf .difficulty button[aria-pressed=true] { color: var(--ink); background: var(--teal); }
+.sf .difficulty button:last-child[aria-pressed=true] { background: #ffbd76; }
+.challengers, .operators { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(12px,1.6vw,20px); }
+.challengers { margin: 12px 0 24px; }
+.sf .duel-card {
+  --signal: #ccbcff;
+  border: 1px solid color-mix(in srgb,var(--signal) 42%,transparent);
+  border-bottom: 3px solid var(--signal); background: #0a1823; padding: 0 0 clamp(14px,2vw,23px);
+  transition: background 130ms ease-out;
+}
+.sf .duel-card.prototype { --signal: #ffbd76; }
+.sf .duel-card:is(:hover,:focus-visible) { outline: 2px solid var(--signal); outline-offset: 3px; background: #192d37; color: var(--paper); }
+.opponent { position: relative; aspect-ratio: 800/440; overflow: hidden;
+  background: linear-gradient(0deg,#091724 0%,#110c2888 22%,#23144831 93%,#090d22b3),url(art/bahia.webp) 58% / cover; }
+.prototype .opponent { background-image: linear-gradient(0deg,#091724,#170d1594 23%,#08101b4d 90%,#04141dcc),url(art/turbina.webp); }
+.opponent canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+.opponent small { position: absolute; top: 13px; left: 16px; color: var(--signal); font-size: 11px; text-shadow: 0 2px 5px #030e17; }
+.duel-name { padding: 0 6%; font-size: clamp(20px,2.6vw,31px); letter-spacing: -.03em; }
+.duel-name b { color: var(--signal); font-size: 1.18em; }
+.duel-card span { display: block; padding: 5px 6% 0; color: #d4dfda; font-weight: 400; font-size: clamp(13px,1.32vw,16px); }
+.operators { grid-template-columns: repeat(4,minmax(0,1fr)); margin-bottom: 18px; }
+.sf .operators button { display: flex; align-items: center; gap: 10px; position: relative; padding: 0; background: #0a1b25;
+  border-bottom: 2px solid var(--accent); min-height: 47px; }
+.sf .operators button[aria-pressed=true] { outline: 2px solid var(--teal); outline-offset: 2px; color: var(--teal); }
+.operators i { width: 32%; aspect-ratio: 1; background-image: url(art/equipo.webp); background-size: 505% auto; }
+.operators b { position: absolute; right: 6px; top: 5px; font: bold 11px monospace; color: var(--teal); }
+.duel-menu p:last-child { color: #a6bdbe; margin-top: 2px; }
+@media (max-width: 680px) {
+  .duel-menu { padding: 3vh 5vw; }
+  .duel-heading { flex-wrap: wrap; }
+  .duel-heading > div:first-child { width: 100%; display: flex; align-items: center; justify-content: space-between; }
+  .duel-heading h2 { order: -1; margin: 0 0 6px; }
+  .difficulty { margin: 0 auto 0 0; }
+  .sf .duel-heading button { font-size: 13px; padding-block: 7px; }
+  .duel-heading small { font-size: 10px; letter-spacing: .11em; }
+  .duel-heading button { padding-inline: 10px; }
+  .duel-menu .challengers { grid-template-columns: 1fr; margin: 8px 0 15px; }
+  .sf .duel-card { padding-bottom: 12px; }
+  .opponent { aspect-ratio: 2.6; }
+  .opponent small { top: 9px; left: 11px; font-size: 9px; }
+  .operators { gap: 9px; }
+  .sf .operators button { flex-direction: column; gap: 4px; padding-bottom: 6px; font-size: 12px; }
+  .operators i { width: 100%; aspect-ratio: 1.45; }
+  .operators b { background: var(--ink); right: 0; top: 0; padding: 3px; }
+}
+@media (max-width: 559px) and (max-height: 680px) {
+  .duel-menu { padding-block: 10px; }
+  .duel-heading h2 { margin: 6px 0; }
+  .opponent { aspect-ratio: 2.93; }
+}
+@media (max-height: 540px) and (min-width: 560px) {
+  .duel-menu { padding: 7px 5vw; }
+  .duel-heading > div:first-child { width: auto; display: block; }
+  .duel-menu .challengers { grid-template-columns: 1fr 1fr; margin: 5px 0 13px; }
+  .sf .duel-card { padding-bottom: 8px; }
+  .opponent { height: clamp(85px,33vh,162px); aspect-ratio: auto; }
+  .opponent small { top: 7px; left: 9px; font-size: 9px; }
+  .duel-name { font-size: 18px; }
+  .duel-card span { font-size: 12px; padding-top: 1px; }
+  .operators { margin-bottom: 10px; }
+  .sf .operators button { flex-direction: row; gap: 8px; min-height: 34px; font-size: 13px; padding-bottom: 0; }
+  .operators i { width: 40px; aspect-ratio: 1; }
+  .duel-menu .controls { font-size: 11px; }
+}
+
+.study.action { background: radial-gradient(ellipse at 46% 56%,#335158,#091d29 77%); }
+.drill { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 5px 0 9px; }
+.drill b { color: var(--teal); }
+.sf .training-link { padding: 8px 18px; background: #123138ed; color: var(--teal); border: 1px solid #84e3ce73; }
+.sf .training-link:hover { background: var(--teal); color: var(--ink); }
+.training-pick { position: absolute; left: 18px; top: 14px; display: flex; gap: 9px; }
+.training-pick button { position: relative; width: 54px; height: 54px; padding: 0; background: #091b29;
+  border: 1px solid #86beb866; border-radius: 3px; overflow: hidden; }
+.training-pick i { display: block; width: 100%; height: 100%; background: url(art/equipo.webp) no-repeat;
+  background-size: 505% auto; opacity: .67; }
+.training-pick b { position: absolute; left: 0; bottom: 0; font: bold 11px/1 monospace; background: #071a23de; padding: 3px 5px; }
+.training-pick button[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.training-pick button:is(:hover,[aria-pressed=true]) i { opacity: 1; }
+@media (max-width: 640px), (max-height: 530px) {
+  .training-pick { left: 11px; top: 10px; gap: 5px; }
+  .training-pick button { width: clamp(34px,11vw,40px); height: 38px; }
+  .drill { font-size: 12px; margin: 3px 0 5px; }
+  .sf .training-link { white-space: nowrap; padding: 7px 10px; font-size: 13px; }
+}
+@media (max-width: 360px) {
+  .mission-tools { gap: 3px; }
+  .sf.mission-tools button { width: 34px; }
+  .training-pick button { width: 34px; }
+}
+
+/* Los centinelas se reconocen por sus herramientas y por la postura.
+   En vertical los tres retratos comparten una columna con sus indicaciones. */
+.sf .rival-switch { margin-left: auto; margin-right: 10px; color: var(--teal); background: #11323b; }
+.rival-switch + .difficulty { margin-left: 0; }
+.duel-menu .challengers.patrols { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.patrols .opponent { aspect-ratio: 640/460; background-image:
+  linear-gradient(0deg,#0a1823 0%,#0919294d 33%,#0d1b2785 82%,#0b1925c7),url(art/bahia.webp); }
+.patrols .watch { --signal: #ff9471; }
+.patrols .gun { --signal: #9ddde0; }
+.patrols .shield { --signal: #ffc16a; }
+.watch .opponent { background-position: 13% 50%; }
+.gun .opponent { background-position: 78% 50%; }
+.shield .opponent { background-image: linear-gradient(0deg,#0a1823 0%,#0d1b2630 46%,#061a2aca),url(art/turbina.webp); }
+.patrols .duel-card { display: grid; grid-template-rows: auto auto 1fr; align-content: start; }
+.patrols .duel-card span { line-height: 1.42; }
+@media (max-width: 680px) {
+  .sf .rival-switch { margin-left: 0; margin-right: auto; }
+  .rival-switch + .difficulty { margin: 0 5px; }
+  .duel-menu .duel-heading button { padding-inline: 8px; }
+  .duel-menu .duel-heading small { font-size: 9px; letter-spacing: .05em; }
+}
+@media (max-width: 559px), (max-width: 680px) and (min-height: 541px) {
+  .duel-menu .challengers.patrols { grid-template-columns: 1fr; gap: 9px; }
+  .sf .patrols .duel-card { grid-template-columns: 38% 1fr; grid-template-rows: 1fr auto;
+    border-left: 3px solid var(--signal); border-bottom-width: 1px; padding-bottom: 0; }
+  .patrols .opponent { grid-row: 1 / 3; height: 100%; min-height: 92px; aspect-ratio: auto; }
+  .patrols .opponent canvas { position: absolute; inset: 0; }
+  .patrols .opponent small { display: none; }
+  .patrols .duel-name { align-self: end; padding-top: 10px; }
+  .patrols .duel-card span { padding-bottom: 13px; }
+}
+@media (max-height: 540px) and (min-width: 560px) {
+  .patrols .opponent { height: clamp(76px,31vh,146px); aspect-ratio: auto; }
+  .patrols .opponent small { display: none; }
+  .patrols .duel-card span { font-size: 11px; line-height: 1.2; }
+  .sf .rival-switch { margin-left: auto; margin-right: 5px; }
+}
+@media (max-width: 360px) {
+  .duel-menu .duel-heading small { max-width: 118px; text-align: right; }
+  .duel-menu .duel-heading button { padding-inline: 6px; font-size: 12px; }
+  .patrols .duel-card span { font-size: 12px; padding-bottom: 8px; }
+}
+
+@media (max-height: 352px) and (min-width: 560px) {
+  .duel-menu .challengers.patrols { margin: 2px 0 8px; }
+  .patrols .opponent { height: 25vh; }
+  .patrols + .operators { margin-bottom: 6px; }
+}
+@media (max-width: 360px) {
+  .sf .duel-menu, .sf.duel-menu { padding-inline: 4vw; padding-block: 7px; }
+  .rival-switch + .difficulty { margin-inline: 2px; }
+  .duel-menu .duel-heading button { padding-inline: 5px; }
+  .duel-menu .challengers.patrols { margin-bottom: 12px; }
+  .patrols + .operators { margin-bottom: 10px; }
+}
