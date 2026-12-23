@@ -62,7 +62,7 @@ export class HarborCamera extends Camera {
       right-hw+T*1.7,left+hw-T*1.7) : middle+this.lead;
     const x = clamp(focus,hw-T*.48,level.w*T-hw+T*.48);
     const baseY = b ? floorY : floor;
-    const y = clamp(Math.min(baseY-hh*.43,top+hh-T*3.4),bottom-hh*.66,10.4*T-hh*.37);
+    const y = clamp(Math.min(baseY-hh*.43,top+hh-T*3.4),bottom-hh*.66,(level.h-2.6)*T-hh*.37);
     this.x += (x-this.x)*k(7.8);
     this.y += (y-this.y)*k(5.5);
     this.shake = Math.max(0,this.shake-dt*21);

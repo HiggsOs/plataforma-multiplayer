@@ -3,7 +3,7 @@ import { drawAndroid } from './android.js';
 import { CHARACTERS, GRAVITY } from '../game/player.js';
 import { h, btn, toast } from '../core/dom.js';
 import { anyPressed, handleLocalJoin, DEVICE_NAMES } from '../scenes/joining.js';
-import { initial, stages, crew, readProgress, saveKey, createMission, checkpoint, encounter } from './story.js';
+import { initial, stages, crew, readProgress, saveKey, createMission, checkpoint, encounter, revisit, remember } from './story.js';
 import { controls } from './keys.js';
 import { canCast, kits, recipe } from './techniques.js';
 import { HarborAudio } from './audio.js';
@@ -15,6 +15,9 @@ import { drawEffects, drawFighterAura } from './effects.js';
 import { drawMission } from './view.js';
 import { duelMenu, practice } from './duels.js';
 import { arenas } from './boss-patterns.js';
+import { openChart } from './chart.js';
+import { objective } from './explore.js';
+import { endOf } from './districts.js';
 
 const label = text => h('small', {}, text);
 const primary = (text, fn) => btn([text, h('span', {}, '→')], fn, { className: 'primary' });
@@ -23,7 +26,7 @@ export function CampaignScene({duels=false,training=false,patrols=false}={}) {
   let app, world, scenery, closed = false, mode, progress = readProgress();
   const players = [];
   const audio=new HarborAudio();
-  let transition=0, reply, restoreTouch, specialButton;
+  let transition=0, reply, restoreTouch, specialButton, chart, visit;
   let challenge, drawRivals, matchTime=0, expert=false;
   const gesture=() => audio.unlock();
   const visibility=() => {
@@ -118,7 +121,7 @@ export function CampaignScene({duels=false,training=false,patrols=false}={}) {
       h('div', { className: 'dossier' },
         label('Still Five    /    Unidad de rescate    ·    1–4 locales'),
         h('h2', {}, saved ? title() : 'Puerto Áureo'),
-        h('p', {}, saved ? stages[progress.step].task ?? 'Transmisión recuperada. Fin de la demo.'
+        h('p', {}, saved ? objective(progress,endOf(progress.entry)?.room) ?? 'Transmisión recuperada. Fin de la demo.'
           : 'La Peregrina regresa en llamas. La misma nave espera para despegar.'),
         h('div', { className: 'studies', role: 'group', 'aria-label': 'Vista de personajes' },
           ['Bocetos','Reposo','Carrera','Salto','Combate'].map(name => btn(name, () => {
@@ -146,7 +149,7 @@ export function CampaignScene({duels=false,training=false,patrols=false}={}) {
               progress = initial; persist(); briefing();
             }
           }),
-          primary(progress.step === 'end' ? 'Ver desenlace' : saved ? 'Continuar' : 'Iniciar misión', start)))));
+          primary(progress.step === 'end' ? 'Final y exploración' : saved ? 'Continuar' : 'Iniciar misión', start)))));
   }
 
   function train() {
@@ -162,20 +165,38 @@ export function CampaignScene({duels=false,training=false,patrols=false}={}) {
     if (!players.length) players.push({device:app.input.isTouch ? 'touch' : 'kbL',char:0});
     drawRivals=null;
     matchTime=0;
-    world=challenge ? practice(challenge,players,expert) : createMission(progress,players);
+    const save=visit==null ? progress : revisit(progress,visit);
+    world=challenge ? practice(challenge,players,expert) : createMission(save,players);
     world.onSound=(...event) => audio.play(...event);
     audio.unlock();
     audio.pause(false);
     if (challenge) return play();
-    if (progress.step==='end') return interact();
+    if (progress.step==='end' && visit==null) return interact();
     play();
     if (progress.step==='clock') {
       world.message={from:'Red de rescate',text:'Cuatro cuerpos. Cinco identidades.',until:4.4};
     }
   }
 
+  function explore(year) {
+    visit=year;
+    start();
+    world.message={from:'Puerto Áureo',text:year ? '2619  ·  Exploración libre' : '2472  ·  Exploración libre',until:3.1};
+  }
+
+  const mapKey=()=>players.some(p=>p.device==='kbR') ? 'V' : 'M';
+  function map() {
+    mode='map';
+    audio.pause(true);
+    app.input.showTouch(false);
+    app.input.touch={};
+    app.input.touchEdges={};
+    chart=openChart(app,world,play,()=>explore(1-visit));
+  }
+
   function play() {
     mode='play';
+    chart=null;
     audio.pause(false);
     app.input.showTouch(true);
     const pauseButton=btn('Ⅱ',pause,{title:'Pausa','aria-label':'Pausa'});
@@ -196,6 +217,8 @@ export function CampaignScene({duels=false,training=false,patrols=false}={}) {
         !app.input.isTouch && h('b',{},String(i+1))],()=>choose(i),{
         title:c.name+' · '+kits[i].name,'aria-label':c.name,'aria-pressed':players[0].char===i,style:'--accent:'+c.eyes})));
     app.ui(picker,h('div',{className:'sf corner mission-tools'},
+      !challenge && btn(app.input.isTouch ? 'Mapa' : 'Mapa · '+mapKey(),map,
+        {className:'map-toggle',title:'Mapa del puerto','aria-label':'Mapa del puerto'}),
       (world.training || world.spar) && btn('←',showDuels,{title:'Duelos','aria-label':'Duelos'}),toggle,pauseButton));
   }
 
@@ -243,8 +266,11 @@ export function CampaignScene({duels=false,training=false,patrols=false}={}) {
       [['Objetivo',world.spar?.hint ?? stages[challenge].task],...help],[
         ['Continuar',play],['Reintentar',start],['Elegir otro rival',showDuels],['Salir al menú',home],
       ]);
-    dialog('pause',title(),'Pausa',[['Objetivo',stages[progress.step].task],...help],[
-      ['Continuar',play],['Volver al punto de control',start],['Salir al menú',home],
+    dialog('pause',visit==null ? title() : 'Exploración libre  /  '+(visit ? '2619' : '2472'),
+      'Pausa',[['Objetivo',objective(world.progress,world.room)],...help],[
+      ['Continuar',play],['Mapa del puerto',map],
+      ...(visit==null ? [] : [['Viajar a '+(visit ? '2472' : '2619'),()=>explore(1-visit)]]),
+      ['Volver al punto de control',start],['Salir al menú',home],
     ]);
   }
 
@@ -261,9 +287,11 @@ export function CampaignScene({duels=false,training=false,patrols=false}={}) {
 
   function advance(change,transmission) {
     progress={...world.progress,...change};
+    delete progress.entry;
     if (progress.step==='clock') {
       // Fundido entre los dos momentos del puerto. El taller tiene sus
       // propios chasis, independientes de los de la bahía.
+      progress.past=progress.fallen;
       delete progress.fallen;
       persist();
       mode='crossing';
@@ -287,7 +315,9 @@ export function CampaignScene({duels=false,training=false,patrols=false}={}) {
 
   function interact() {
     const {title:name,lines,options,art}=encounter(progress,lead());
-    if (!options) return dialog('end','Still Five  /  Fin de la demo',name,lines,[['Volver al menú',home]]);
+    if (!options) return dialog('end','Still Five  /  Puerto Áureo',name,lines,[
+      ['Explorar 2472',()=>explore(0)],['Explorar 2619',()=>explore(1)],['Volver al menú',home],
+    ]);
     if (options.length===1) return advance(options[0][1],lines[0]);
     // Exigir una pulsación nueva tras abrir una decisión con el mando.
     reply=.21;
@@ -368,6 +398,7 @@ export function CampaignScene({duels=false,training=false,patrols=false}={}) {
     },
     update(dt) {
       const input=app.input;
+      const mapPressed=()=>input.keyPressed('KeyV') || mapKey()==='M' && input.keyPressed('KeyM');
       if (mode==='duels') {
         elapsed+=dt;
         if (input.keyPressed('Escape')) return duels ? home() : briefing();
@@ -394,9 +425,14 @@ export function CampaignScene({duels=false,training=false,patrols=false}={}) {
         world.launch.time+=dt;
         world.fxTime+=dt;
         if (transition<=1.03) start();
+      } else if (mode==='map') {
+        if (mapPressed() || input.keyPressed('Escape') || anyPressed(input,'start')) return play();
+        if (anyPressed(input,'left')) chart.change(-1);
+        if (anyPressed(input,'right') || anyPressed(input,'down')) chart.change(1);
       } else if (mode==='play') {
         transition=Math.max(0,transition-dt);
         if (input.keyPressed('Escape') || anyPressed(input,'start')) return pause();
+        if (!challenge && mapPressed()) return map();
         if (world.spar && input.keyPressed('KeyR')) return start();
         if (world.training) {
           for (let i=0;i<crew.length;i++) if (input.keyPressed('Digit'+(i+1))) return choose(i);
@@ -422,7 +458,11 @@ export function CampaignScene({duels=false,training=false,patrols=false}={}) {
             for (const p of world.players) p.respawnT=1.14;
           } else if (world.spar ? !opponent.hp && opponent.elapsed>=.92 : world.request) result(true);
         } else {
-          if (world.dirty) { progress=world.progress; persist(); world.dirty=false; }
+          if (world.dirty) {
+            progress=visit==null ? world.progress : remember(progress,world.progress);
+            persist();
+            world.dirty=false;
+          }
           if (world.request) interact();
         }
       } else if (mode==='fallen') {
@@ -444,6 +484,7 @@ export function CampaignScene({duels=false,training=false,patrols=false}={}) {
       }
     },
     render(ctx,view) {
+      if (mode==='map') chart.draw();
       if (mode==='play' && app.input.isTouch) showCharge();
       if (mode==='briefing' && preview!=='Bocetos') drawStudies();
       if (mode==='duels') drawRivals(elapsed);

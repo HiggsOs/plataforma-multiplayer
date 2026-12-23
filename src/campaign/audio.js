@@ -133,19 +133,36 @@ export class HarborAudio {
     const boss=duel?.kind==='boss';
     const pulling=duel?.kind==='witness';
     const combat=w.enemies.some(e => e.hp && w.active(e) && !['idle','down'].includes(e.state));
-    const wind=w.zone ? .039 : .082;
-    this.wind.frequency.setTargetAtTime(w.zone ? 410 : 650+Math.sin(now*.43)*220,now,.42);
+    const flooded=w.room==='pumps', quietHall=w.room==='archive' || w.room==='lookout';
+    const wind=flooded ? .108 : quietHall ? .025 : w.room ? .045 : w.zone ? .039 : .082;
+    this.wind.frequency.setTargetAtTime(flooded ? 217 : w.zone ? 410 : 650+Math.sin(now*.43)*220,now,.42);
     this.wash.gain.setTargetAtTime((wind+Math.sin(now*1.15)*.019)*(pulling ? .27 : 1),now,.2);
     if (this.next<now) this.next=now+.018;
     while (this.next<now+.12) {
       const at=this.next;
       const n=this.beat++%64, step=n%16;
       const root=pitch[Math.floor(n/16)];
-      const tempo=boss ? 99+duel.phase*8 : pulling ? 78+duel.phase*6 : 76;
+      const tempo=boss ? 99+duel.phase*8 : pulling ? 78+duel.phase*6 : quietHall ? 57 : w.room==='rail' ? 86 : 76;
       const beat=60/tempo/2;
       this.next+=beat;
       if (this.hush>at) continue;
       const bus=this.music;
+      if (w.room) {
+        if (flooded && step%4===2) this.air(this.fx,at,530,88,1.15,.092);
+        if (w.room==='rail' && w.platforms[0]?.wait<=0) {
+          this.air(this.fx,at,750,186,.24,.075);
+          this.voice(this.fx,at+.12,148,79,.23,.041,'triangle');
+        }
+        if (quietHall && step%4===0) {
+          const f=notes[(n/4)%5]*1.5;
+          this.voice(bus,at,f,f*.996,2.1,.05,'sine',.32);
+          this.voice(bus,at+beat,f*2,f*2.004,1.67,.021,'sine',.13);
+        }
+        if (w.room==='garden' && step%8===5) {
+          this.voice(this.fx,at,1760,2060,.173,.02);
+          this.voice(this.fx,at+.14,2050,1320,.25,.018);
+        }
+      }
       if (pulling) {
         if (!(n%4)) {
           this.voice(bus,at,root,root*.75,2.7,.119,'sine',.29);
@@ -225,6 +242,34 @@ export class HarborAudio {
       noise(2600,440,.149,vol*1.47);
     };
     switch (id) {
+      case 'passage':
+        clank(174,.15); noise(1806,128,.45,.29); tone(104,56,.54,.18);
+        bell(293.66,.26,.074); break;
+      case 'motor':
+        clank(223,.15); tone(52,142,1.32,.15,0,'triangle',.3);
+        noise(125,1090,1.09,.21); bell(440,1,.09); break;
+      case 'sluice':
+        clank(199,.11); noise(750,165,2.42,.57); noise(2110,210,1.35,.21,.19);
+        tone(138,61,1.63,.12,.1,'triangle',.33); break;
+      case 'whalesong':
+        bell(658,0,.12); bell(659,.44,.053);
+        for (const [offset,k] of [[1.23,1],[3.7,.75]]) {
+          tone(104*k,217*k,2.23,.19,offset,'sine',.62);
+          tone(208*k,438*k,2.11,.088,offset,'sine',.56);
+          tone(217*k,147*k,1.57,.17,offset+1.62,'sine',.27);
+          noise(440,214,1.86,.071,offset);
+        }
+        break;
+      case 'chime': bell(notes[variant]); bell(notes[variant]/2,.02,.114); break;
+      case 'answerBell': bell(notes[4],.61,.155); bell(notes[4]*2,.83,.078); break;
+      case 'prism': bell(731); bell(1100,.094,.07); tone(322,647,.68,.088); break;
+      case 'beaconOn':
+        [220,329.63,440,587.33,880].forEach((f,i)=>bell(f,i*.17,.115));
+        tone(110,111,2.78,.21,0,'sine',.42); break;
+      case 'canopy':
+        [4,2,0,1,3].forEach((j,i)=>bell(notes[j]*1.5,i*.26,.076)); break;
+      case 'arcade':
+        [392,523,659,784].forEach((f,i)=>tone(f,f,.115,.044,i*.098,'square')); break;
       case 'step':
         clank(183+variant*19+Math.random()*31,.067);
         noise(390,250,.087,.11); break;

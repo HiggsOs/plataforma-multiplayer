@@ -60,6 +60,7 @@ const shared = code && await decodeLevel(code).catch(() => null);
 // ¿Llegó por una invitación a una sala?  index.html?room=CODIGO
 const room = new URLSearchParams(location.search).get('room');
 if (room) app.go('online', { code: room });
+else if (location.hash==='#campana') app.go('campaign');
 else if (location.hash==='#practica') app.go('campaign',{ duels:true,training:true });
 else if (location.hash==='#centinelas') app.go('campaign',{ duels:true,patrols:true });
 else if (location.hash==='#duelos') app.go('campaign',{ duels:true });

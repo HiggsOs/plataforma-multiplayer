@@ -1,3 +1,5 @@
+import { districts, passages, marks, has } from './districts.js';
+
 // Los decorados y las colisiones comparten el plano de cada muelle.
 // Coordenadas en baldosas. El punto de guardado está al pie del último hito.
 export const crew = [
@@ -42,6 +44,8 @@ const rank = step => order.indexOf(step === 'route' ? 'beacon' : step);
 export const later = (step, previous) => rank(step) > rank(previous);
 export const chapter = step => stages[step].time ? 0 : 1;
 export const zoneWidth = zone => docks[zone].at(-1)[0] + docks[zone].at(-1)[2];
+export const available = (save,link) => chapter(save.step)===chapter(link.at) &&
+  !later(link.at,save.step) && (!link.seal || has(save,link.seal));
 
 export function platforms({ step }) {
   const zone = chapter(step);
@@ -83,12 +87,50 @@ export const vents = [
   [[36,7,3.45],[50,9,2.95]],
 ];
 
+// Las dos épocas se pueden volver a recorrer al terminar. El progreso de
+// historia sigue en «end». Cada año recuerda sus accesos y sus propios restos.
+const lastStage=year=>year ? 'radio' : 'box';
+export function revisit(save,year) {
+  const p={step:lastStage(year),free:true,marks:save.marks,rescued:save.rescued,record:save.record,
+    entry:save.visits?.[year] ?? (year ? 'grove0' : 'bazaar0'),
+    fallen:year ? save.fallen : save.past};
+  if (year) Object.assign(p,{anchor:save.anchor,k17:save.k17});
+  return p;
+}
+
+export function remember(save,visit) {
+  const year=chapter(visit.step);
+  return {...save,marks:visit.marks,rescued:visit.rescued,record:visit.record,
+    [year ? 'fallen' : 'past']:visit.fallen,visits:{...save.visits,[year]:visit.entry}};
+}
+
+function validEntry(save,key) {
+  return passages.some(link=>available(save,link) && (key===link.id+'0' || key===link.id+'1'));
+}
+
+function wrecks(step,raw) {
+  if (!raw) return;
+  const result={},zone=chapter(step);
+  function recover(id,a,b) {
+    const x=raw[id];
+    if (Number.isFinite(x) && x>=a && x<=b) result[id]=x;
+  }
+  posts[zone].forEach(([,guard,,,a,b],i)=>{
+    if (!later(guard,step)) recover(i,a,b);
+  });
+  for (const [room,plan] of Object.entries(districts)) if (plan.zone===zone) {
+    plan.posts?.forEach(([,,,a,b],i)=>recover(room+i,a,b));
+  }
+  if (Object.keys(result).length) return result;
+}
+
 export function readProgress() {
   try {
     const raw = JSON.parse(localStorage.getItem(saveKey));
     if (typeof raw?.step !== 'string' || !Object.hasOwn(stages,raw.step)) return initial;
     const p = { step: raw.step };
     if (Number.isInteger(raw.rescued) && raw.rescued>0 && raw.rescued<=7) p.rescued=raw.rescued;
+    if (Number.isSafeInteger(raw.record) && raw.record>0) p.record=raw.record;
     if (chapter(p.step)) {
       if (!['civil','archive'].includes(raw.anchor)) return initial;
       p.anchor = raw.anchor;
@@ -98,14 +140,23 @@ export function readProgress() {
         p.k17 = raw.k17;
       }
     }
-    // Conservar la posición real de los chasis sin aceptar coordenadas ajenas
-    // a su andén. También se admiten los guardados anteriores a los combates.
-    const fallen = {};
-    posts[chapter(p.step)].forEach(([,step,,,a,b],i) => {
-      const x = raw.fallen?.[i];
-      if (!later(step,p.step) && Number.isFinite(x) && x >= a && x <= b) fallen[i] = x;
-    });
-    if (Object.keys(fallen).length) p.fallen = fallen;
+    if (Array.isArray(raw.marks)) {
+      const known=[...new Set(raw.marks.filter(id=>marks.has(id)))];
+      if (known.length) p.marks=known;
+    }
+    // Una entrada remite al extremo de un pasaje, nunca a coordenadas libres.
+    if (p.step!=='end' && validEntry(p,raw.entry)) p.entry=raw.entry;
+    if (p.step==='end' && raw.visits) {
+      for (const year of [0,1]) {
+        const key=raw.visits[year];
+        if (validEntry(revisit(p,year),key)) (p.visits ??= {})[year]=key;
+      }
+    }
+    // Filtrar las coordenadas contra los límites de patrulla al restaurar.
+    const fallen=wrecks(p.step,raw.fallen);
+    if (fallen) p.fallen=fallen;
+    const past=chapter(p.step) && wrecks('box',raw.past);
+    if (past) p.past=past;
     return p;
   } catch { return initial; }
 }

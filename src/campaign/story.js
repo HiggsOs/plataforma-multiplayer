@@ -1,12 +1,15 @@
 import { T } from '../game/tiles.js';
 import { World } from '../game/world.js';
+import { Level } from '../game/level.js';
 import { heights } from './motion.js';
 import { HarborCamera } from './camera.js';
 import { chapter, stages, later, crew, doors, platforms, isWalkway, zoneWidth } from './route.js';
 import { center, feet, clamp, resetFighter, updateFighter, updateShots } from './combat.js';
-import { createThreats, updateThreats } from './threats.js';
+import { createThreats, machine, updateThreats } from './threats.js';
 import { arenas, state } from './boss-patterns.js';
 import { capacity, rescueDrones, nearbyDrone, repair, fly } from './rescue.js';
+import { districts, endOf, has, ready } from './districts.js';
+import { buildSites, updateSites, useSite, roomName } from './explore.js';
 
 export * from './route.js';
 
@@ -24,6 +27,10 @@ export function atTarget(world,{ step }) {
 export function checkpoint(world,progress) {
   const [x,y] = stages[progress.step].spawn;
   const old = world.progress;
+  if (old && old.step!==progress.step && progress.entry) {
+    progress={...progress};
+    delete progress.entry;
+  }
   world.progress = progress;
   world.spawn = { x:(x+.5)*T,y:y*T };
   world.segments = platforms(progress);
@@ -48,6 +55,7 @@ export function checkpoint(world,progress) {
     if (progress.step === 'return') world.carrier = world.user ?? 0;
   }
   world.syncDoors(0,!old);
+  buildSites(world);
   world.frameArena();
 }
 
@@ -65,15 +73,13 @@ class Mission extends World {
     this.platforms = []; // Los compañeros pueden atravesarse durante la pelea.
     this.shots = [];
     this.effects = [];
-    this.gates = doors[zone].map(([key,x,y]) => ({ key,x,y,open:false,lift:0 }));
     this.drones=rescueDrones(progress);
     this.mechanic = {
       x:(stages.robot.x+.5)*T, y:stages.robot.y*T, lift:['sisu','reset'].includes(progress.k17) ? 1 : 0,
       moving:0, facing:-1, jet:0, rescued:0,
     };
     this.carrier = 0;
-    createThreats(this,progress);
-    checkpoint(this,progress);
+    this.loadArea(progress);
     for (const p of this.players) {
       p.index = roster[p.slot].char;
       p.capacity=capacity(progress);
@@ -87,6 +93,72 @@ class Mission extends World {
     this.camera.follow(this.players,this.level,0,true);
   }
 
+  loadArea(save) {
+    const entry=endOf(save.entry);
+    this.room=entry && entry.room!=='dock' ? entry.room : null;
+    if (entry) this.spawn={x:entry.x*T,y:entry.y*T};
+    const plan=districts[this.room];
+    if (plan) {
+      this.progress=save;
+      this.gates=[];
+      this.segments=plan.canopy && has(save,'seed') ? [...plan.floors,...plan.canopy] : plan.floors;
+      this.level=new Level({rows:Array(18).fill('.'.repeat(plan.width))});
+      for (const [x,y,n] of this.segments) {
+        for (let i=x;i<x+n;i++) this.level.set(i,y,y===15 ? '#' : '=');
+      }
+      this.boss=this.witness=null;
+      this.populate();
+      buildSites(this);
+      this.frameArena();
+    } else {
+      if (this.progress) this.level=new Level({rows:Array(13).fill('.'.repeat(zoneWidth(this.zone)))});
+      this.progress=null;
+      this.gates=doors[this.zone].map(([key,x,y])=>({key,x,y,open:false,lift:0}));
+      createThreats(this,save);
+      checkpoint(this,save);
+    }
+    if (entry && !plan) this.spawn={x:entry.x*T,y:entry.y*T};
+  }
+
+  populate() {
+    const plan=districts[this.room];
+    if (!plan) return createThreats(this,this.progress);
+    this.enemies=(plan.posts || []).map(([kind,...coords],i)=>
+      machine([kind,this.progress.step,...coords],this.room+i,this.players.length-1,this.progress));
+    const drained=this.room==='pumps' && has(this.progress,'drain');
+    this.vents=(plan.vents || []).map(([x,y,period],i)=>
+      ({x:x*T,y:y*T,period,clock:period*(i%2 ? .6 : .12),off:drained}));
+  }
+
+  // Se cambia de sala con el fundido cerrado. Todos llegan juntos, incluso
+  // si el último jugador cayó durante el cruce. Viajar no rellena la vida.
+  travel(dt) {
+    const transit=this.transit;
+    transit.t+=dt;
+    if (!transit.arrived && transit.t>=.24) {
+      transit.arrived=true;
+      const {room}=endOf(transit.key);
+      const save={...this.progress,entry:transit.key};
+      if (room!=='dock' && !has(save,room)) save.marks=[...(save.marks || []),room];
+      this.loadArea(save);
+      this.shots.length=this.effects.length=this.particles.length=0;
+      this.resetPending=false;
+      this.freeze=this.camera.shake=0;
+      for (const p of this.players) {
+        const {hp,specialCd}=p;
+        this.spawnFighter(p);
+        p.hp=Math.max(1,hp);
+        p.specialCd=specialCd;
+      }
+      if (save.k17==='sisu') Object.assign(this.mechanic,{x:this.spawn.x-42,y:this.spawn.y});
+      this.camera.follow(this.players,this.level,0,true);
+      this.arrival={name:roomName(room,this.zone),start:this.t};
+      this.message=null;
+      this.dirty=true;
+    }
+    if (transit.t>=.48) this.transit=null;
+  }
+
   spawnFighter(p) {
     super.place(p);
     const slot = p.slot-(this.players.length-1)/2;
@@ -95,14 +167,18 @@ class Mission extends World {
       !this.level.def(Math.floor((x+p.w/2)/T),Math.floor(this.spawn.y/T)-1).solid;
     if (safe(pos)) p.x = pos-p.w/2;
     else p.x = this.spawn.x-p.w/2;
-    p.facing = this.progress.step === 'cell' ? -1 : 1;
+    p.facing = this.room ? (this.spawn.x>this.level.w*T/2 ? -1 : 1) : this.progress.step === 'cell' ? -1 : 1;
+    p.ground=this.level.def(Math.floor(center(p)/T),Math.floor(this.spawn.y/T));
+    p.standOn=null;
+    p.seated=0;
     resetFighter(p);
   }
 
-  active(e) { return guarding(this.progress.step) === e.step; }
+  active(e) { return !!this.room || guarding(this.progress.step) === e.step; }
   cleared(step) { return !this.enemies.some(e => e.step === guarding(step) && e.hp>0); }
 
   get duel() {
+    if (this.room) return null;
     if (this.progress.step==='prototype') return this.boss;
     if (this.progress.step==='witness') return this.witness;
     return null;
@@ -114,14 +190,16 @@ class Mission extends World {
 
   canUse(p) {
     const step = this.progress.step;
-    return !this.spar && !!stages[step].use && close(p,stages[step]) && this.cleared(step);
+    return !this.progress.free && !this.room && !this.spar && ready(this.progress) &&
+      !!stages[step].use && close(p,stages[step]) && this.cleared(step);
   }
 
   use(p) {
+    if (this.transit || this.request) return false;
     const drone=nearbyDrone(this,p);
     if (drone) repair(this,drone);
     else if (this.canUse(p)) this.request=p;
-    else return false;
+    else return useSite(this,p);
     return true;
   }
 
@@ -129,7 +207,7 @@ class Mission extends World {
     const {step} = this.progress;
     for (const gate of this.gates) {
       const { key,x,y } = gate;
-      const open = later(step,key) || ((stages[key].auto || key==='robot') && this.cleared(key)
+      const open = later(step,key) || ((stages[key].auto || key==='robot') && this.cleared(key) && ready(this.progress,key)
         && (key!==step || this.duelOver));
       if (snap || gate.open!==open) {
         gate.open = open;
@@ -143,7 +221,7 @@ class Mission extends World {
 
   frameArena() {
     const step = this.progress.step;
-    this.camera.high = step==='cell' || step==='return' || step==='route';
+    this.camera.high = !!this.room || step==='cell' || step==='return' || step==='route';
     this.camera.duel = this.duel?.engaged ? this.duel : null;
     this.camera.sentries=this.enemies.filter(e=>e.sentry && e.hp && this.active(e) && e.state!=='idle');
   }
@@ -181,13 +259,13 @@ class Mission extends World {
     Object.assign(p,{dead:true,respawnT:1.14,fall,attack:null,dashing:false,hp:0});
     this.deaths++;
     this.sound(fall ? 'splash' : 'shutdown',center(p));
-    this.effect('ring',center(p),Math.min(12*T,feet(p)),p.color,1,.5);
+    this.effect('ring',center(p),Math.min((this.level.h-1)*T,feet(p)),p.color,1,.5);
     if (this.players.every(q => q.dead)) this.resetPending=true;
   }
   hurt(p) { if (!p.dead) this.knockOut(p,true); }
   revive(p) {
     if (this.resetPending) {
-      createThreats(this,this.progress);
+      this.populate();
       this.mechanic.rescued=0;
       this.shots.length=0;
       this.resetPending=false;
@@ -208,18 +286,19 @@ class Mission extends World {
     // Sisu acompaña a pie y usa una tobera corta en los huecos. Se queda
     // en el refugio de la entrada mientras pelea el Prototipo.
     let desired = center(p)-p.facing*51;
-    if (this.progress.step === 'prototype') desired = Math.min(desired,75.2*T);
+    if (this.duel?.kind==='boss') desired = Math.min(desired,75.2*T);
     desired = clamp(desired,T,(this.level.w-1)*T);
     const move = clamp((desired-m.x)*dt*4.8,-dt*347,dt*347);
     m.sitting=Math.abs(move)<.1;
     m.x += move;
     if (Math.abs(move)>.2) m.facing = Math.sign(move);
     m.moving += Math.abs(move)*.09;
-    const floor = this.segments.find(([x,,n]) => m.x>=x*T && m.x<=(x+n)*T);
-    const y = floor ? floor[1]*T : Math.min(10*T,p.baseY)-35;
+    const floor = this.segments.find(([x,y,n]) => m.x>=x*T && m.x<=(x+n)*T &&
+      (!this.room || Math.abs(y*T-p.baseY)<T));
+    const y = floor ? floor[1]*T : Math.min((this.level.h-3)*T,p.baseY)-35;
     m.y += clamp((y-m.y)*dt*12,-dt*295,dt*248);
     m.jet = floor && Math.abs(y-m.y)<4 ? 0 : 1;
-    if (!m.rescued && this.progress.step==='prototype' && p.hp===1) {
+    if (!m.rescued && this.duel?.kind==='boss' && p.hp===1) {
       m.rescued=1;
       p.hp++;
       this.effect('ring',center(p),feet(p)-15,halo,1,.49);
@@ -230,6 +309,7 @@ class Mission extends World {
   update(dt,input) {
     this.fxTime+=dt;
     this.request=null;
+    if (this.transit) return this.travel(dt);
     if (this.freeze>0) {
       // No perder un botón pulsado en los fotogramas de impacto.
       for (const p of this.players) for (const [action,press] of Object.entries(input.ctrl(p.device).pressed)) {
@@ -248,13 +328,15 @@ class Mission extends World {
       const closed=this.gates.find(g => !g.open);
       if (closed && p.x+p.w>closed.x*T) { p.x=closed.x*T-p.w; p.vx=0; }
     }
+    if (this.transit) return;
+    if (this.room) updateSites(this,dt);
     updateShots(this,dt);
     updateThreats(this,dt);
     this.followMechanic(dt);
-    if (!this.zone) fly(this,dt);
+    if (!this.zone && !this.room) fly(this,dt);
     this.syncDoors(dt);
     const {step}=this.progress;
-    if (stages[step].auto && this.cleared(step)) {
+    if (!this.room && stages[step].auto && this.cleared(step) && ready(this.progress)) {
       this.request = this.duelOver && this.players.find(p => !p.dead &&
         (!['yard','seal'].includes(step) || center(p)>=stages[step].x*T));
     }

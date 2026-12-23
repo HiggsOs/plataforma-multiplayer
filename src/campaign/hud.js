@@ -4,6 +4,9 @@ import { controls } from './keys.js';
 import { canCast, kits } from './techniques.js';
 import { center, clamp } from './combat.js';
 import { nearbyDrone } from './rescue.js';
+import { nearbySite, objective, waypoints } from './explore.js';
+import { ready } from './districts.js';
+import { cabinetHUD } from './memories.js';
 import { arenas, curve, progressOf } from './boss-patterns.js';
 import { guarded, open as exposed } from './stances.js';
 import { ink, glowBlue, shape, line, box, disc, ring, place } from './paint.js';
@@ -66,6 +69,15 @@ function plate(c,x,y,text,color,size,bg=glass) {
 function guidance(w,p) {
   const step=w.progress.step;
   const key=controls(p.device);
+  if (w.room) {
+    if (w.room==='hold' && w.local.game && Math.abs(center(p)/T-55)<1.2) return null;
+    const elapsed=w.t-(w.arrival?.start ?? 0);
+    if (elapsed<3.5) return null;
+    if (elapsed<8) return objective(w.progress,w.room);
+    if (p.ground?.oneway && elapsed<12) return key.down+' + '+key.jump+'  Bajar';
+    return null;
+  }
+  if (!ready(w.progress)) return objective(w.progress);
   switch (step) {
     case 'bridge':
       if (w.cleared(step)) return null;
@@ -92,6 +104,56 @@ function guidance(w,p) {
   return null;
 }
 
+function siteMarker(c,w,size) {
+  const cam=w.camera, save=w.progress, [sx,sy]=cam.center();
+  const goals=waypoints(w);
+  for (const p of w.players) {
+    if (w.canUse(p) || nearbyDrone(w,p)) continue;
+    const d=nearbySite(w,p);
+    if (!d) continue;
+    if (d.id==='cup' && p.seated) return true;
+    if (d.id==='arcade' && w.local.game) {
+      cabinetHUD(c,w,controls(p.device).down);
+      return true;
+    }
+    if (d.id==='whale' && w.t-w.local.activated.whale<7) return true;
+    const label=d.id==='bell' && w.local.note ? 'Tañer  '+w.local.note+'/4' : d.label;
+    const text=controls(p.device).down+'   '+label;
+    c.font='600 '+size+'px system-ui';
+    const half=c.measureText(text).width/2+18;
+    const x=sx+(d.x*T-cam.x)*cam.zoom, y=sy+(d.y*T-cam.y)*cam.zoom;
+    const color=d.open===false ? copper : glowBlue;
+    plate(c,clamp(x,half,cam.vw-half),Math.max(69,y-Math.max(70,(d.target ? 90 : 80)*cam.zoom)-12),text,ink,size,color);
+    return true;
+  }
+  if (!goals.length) return !!w.room || !!save.free;
+  const points=[...w.devices,...w.exits].filter(d=>goals.includes(d.id));
+  const prom=points.map(d=>({
+    x:sx+(d.x*T-cam.x)*cam.zoom,y:sy+(d.y*T-(d.target ? 86 : 64)-cam.y)*cam.zoom,
+    exit:!!d.target,
+  }));
+  const shown=prom.filter(({x,y})=>x>15 && x<cam.vw-15 && y>34 && y<cam.safe().h-12);
+  if (shown.length) {
+    for (const q of shown) {
+      if (q.exit) continue; // El sello de la puerta es la marca de destino.
+      place(c,q.x,q.y+Math.sin(w.fxTime*3)*3,Math.PI/4);
+      box(c,-5,-5,10,10,ink,1,paper,1.1);
+      box(c,-2.6,-2.6,5.2,5.2,glowBlue,1);
+      c.restore();
+    }
+  } else if (prom.length) {
+    const nearest=prom.sort((a,b)=>Math.hypot(a.x-sx,a.y-sy)-Math.hypot(b.x-sx,b.y-sy))[0];
+    const {x,y}=nearest;
+    const a=Math.atan2(y-sy,x-sx);
+    const k=Math.min((sx-18)/Math.abs(x-sx),(sy-55)/Math.abs(y-sy));
+    place(c,sx+(x-sx)*k,clamp(sy+(y-sy)*k,76,cam.safe().h-43),a);
+    disc(c,0,0,11,glass);
+    line(c,glowBlue,2.3,-2,-4,3,0,-2,4);
+    c.restore();
+  }
+  return true;
+}
+
 function target(c,w,size) {
   const cam=w.camera, {step}=w.progress, {x,y,use,auto}=stages[step];
   if (x==null) return;
@@ -103,6 +165,7 @@ function target(c,w,size) {
     const dy=cam.center()[1]+(drone.y-54-cam.y)*cam.zoom;
     plate(c,clamp(dx,75,cam.vw-75),Math.max(63,dy),controls(q.device).down+'   Reparar',ink,size,glowBlue);
   }
+  if (siteMarker(c,w,size)) return;
   const enemy=w.enemies.find(e => e.hp>0 && w.active(e));
   const gx=enemy ? enemy.x : (x+.5)*T;
   const gy=enemy ? enemy.y-enemy.h-15 : y*T-(step==='cell' ? 52 : 70);
@@ -206,7 +269,7 @@ export function drawHUD(c,view,w) {
   const scale=height<485 || width<580 ? .82 : 1;
   const size=scale<1 ? 12 : 14;
   const solo=w.players.length===1;
-  const columns=clamp(Math.floor((width-(w.spar ? 153 : 113))/(135*scale)),1,4);
+  const columns=clamp(Math.floor((width-156)/(135*scale)),1,4);
   const p=w.players.find(p => !p.dead) || w.players[0];
   place(c,15,12,0,scale,scale);
   w.players.forEach((p,i) => {
@@ -232,9 +295,29 @@ export function drawHUD(c,view,w) {
       plate(c,width/2,y,text.slice(n+1),paper,size);
     }
     c.restore();
+  } else if (w.arrival && w.t-w.arrival.start<3.5) {
+    c.save();
+    const elapsed=w.t-w.arrival.start;
+    c.globalAlpha=clamp((3.5-elapsed)*2,0,1);
+    const title=w.arrival.name;
+    c.font='600 '+(size+3)+'px system-ui';
+    const hw=Math.min(c.measureText(title).width/2+17,width/2-6);
+    for (const s of [-1,1]) line(c,glowBlue,1,width/2+s*(hw+4),y,width/2+s*(hw+35),y);
+    plate(c,width/2,y,title,paper,size+3);
+    c.restore();
   } else {
     const hint=guidance(w,p);
-    if (hint && !w.players.some(q => w.canUse(q) || nearbyDrone(w,q))) plate(c,width/2,y,hint,paper,size);
+    if (hint && !w.players.some(q => w.canUse(q) || nearbyDrone(w,q) || nearbySite(w,q))) {
+      c.save();
+      c.font='600 '+size+'px system-ui';
+      if (c.measureText(hint).width<width-35) plate(c,width/2,y,hint,paper,size);
+      else {
+        const split=hint.lastIndexOf(' ',Math.round(hint.length*.56));
+        plate(c,width/2,y-25,hint.slice(0,split),paper,size);
+        plate(c,width/2,y,hint.slice(split+1),paper,size);
+      }
+      c.restore();
+    }
   }
 }
 

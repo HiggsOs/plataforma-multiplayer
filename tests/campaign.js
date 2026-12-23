@@ -12,7 +12,9 @@ for (const anchor of ['civil','archive']) for (const k17 of ['sisu','reset','lef
     assert.equal(progress.k17,k17);
     assert.equal(progress.step,'end');
     assert(sounds.has('parry') && sounds.has('collapse'));
-    assert.equal(Object.keys(progress.fallen).length,5);
+    assert.deepEqual(Object.keys(progress.fallen).filter(id=>/^\d+$/.test(id)),['0','1','2','3','4']);
+    for (const id of ['manifest','focus','paired','print','signal',k17==='reset' ? 'drain' : 'crane',
+      k17==='left' ? 'power' : 'roots',anchor==='civil' ? 'buoyA' : 'starA']) assert(progress.marks.includes(id),id);
   }
 }
 console.log('✓ 24 recorridos completos con controles, combate y tres fases del Prototipo');

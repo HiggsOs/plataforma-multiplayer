@@ -1,16 +1,20 @@
 import { T } from '../game/tiles.js';
 import { ink, glowBlue, shape, line, disc, ring, box, glow, cable, place } from './paint.js';
 
-const panoramas = [];
+const panoramas = {};
+const scenes={
+  market:'mercado',garden:'jardin',pumps:'bombas',hold:'bodega',light:'eclipse',
+  rail:'estacion',archive:'archivo',tower:'senales',lookout:'senales',
+};
 const tau=Math.PI*2;
 const fract = n => n-Math.floor(n);
 
 export function prepareArt() {
-  if (panoramas.length) return;
-  for (const src of ['bahia','turbina']) {
+  if (panoramas.bahia) return;
+  for (const src of new Set(['bahia','turbina',...Object.values(scenes)])) {
     const image=new Image();
     image.src=new URL('./art/'+src+'.webp',import.meta.url).href;
-    panoramas.push(image);
+    panoramas[src]=image;
   }
 }
 
@@ -48,14 +52,53 @@ function water(c,w,h,t,y,off) {
   }
 }
 
+function roomSky(c,view,w,image) {
+  const {w:width,h:height}=view, {camera:cam,room,fxTime:t}=w;
+  const ratio=image.naturalWidth/image.naturalHeight;
+  const sw=Math.max(width*1.27,height*ratio*1.26),sh=sw/ratio;
+  const k=Math.min(.4,width/(2*cam.zoom*T*w.level.w));
+  const u=Math.max(0,Math.min(1,(cam.x/(w.level.w*T)-k)/(1-2*k)));
+  const v=Math.max(0,Math.min(1,(cam.y/T+.2)/12));
+  const x=(width-sw)*(room==='lookout' ? .03+.19*u : u), y=(height-sh)*v;
+  c.drawImage(image,x,y,sw,sh);
+  const waterline={market:.84,garden:.84,light:.77,lookout:.75,tower:.75}[room];
+  if (waterline && y+waterline*sh<height) water(c,width,height,t,y+waterline*sh,u*.41);
+  c.save();
+  c.translate(x,y);
+  c.scale(sw/1920,sh/819);
+  if (room==='archive') {
+    const paired=w.progress.marks?.includes('paired');
+    for (const [i,[x,y]] of [[686,469],[818,390],[960,346],[1114,408],[1253,458]].entries()) {
+      const color=i===4 ? '#ffad63' : '#95ffe4';
+      glow(c,x,y,121,color,(paired ? .54 : .14)*(.7+.27*Math.sin(t*3-i)));
+    }
+  }
+  if (room==='market') {
+    for (const [x,y] of [[326,536],[840,502],[1018,577],[1415,551],[1746,558]]) {
+      glow(c,x,y,77,'#ffb154',.26+.07*Math.sin(t*2.4+x));
+    }
+  }
+  if (room==='hold') glow(c,973,421,172,'#6ef2ee',.26+.1*Math.sin(t*1.6));
+  if (room==='tower' || room==='lookout') {
+    glow(c,120,494,28,'#ffcd86',.52+.48*Math.sin(t*2.9));
+    for (let i=0;i<94;i++) {
+      const x=fract(i*.729)*1920,y=fract(i*.1387)*321;
+      c.globalAlpha=.33+.32*Math.sin(t*1.63+i);
+      disc(c,x,y,1.24,'#d4fffe');
+    }
+  }
+  c.restore();
+}
+
 export function backdrop(c,view,w) {
   prepareArt();
   const {w:width,h:height}=view;
-  const image=panoramas[w.zone], cam=w.camera;
+  const image=panoramas[scenes[w.room] || (w.zone ? 'turbina' : 'bahia')], cam=w.camera;
   const u=cam.x/(w.level.w*T);
   const t=w.fxTime;
   box(c,0,0,width,height,w.zone ? '#143238' : '#193a4a');
-  if (image.naturalWidth) {
+  if (image.naturalWidth && w.room) roomSky(c,view,w,image);
+  else if (image.naturalWidth) {
     const aspect=image.naturalWidth/image.naturalHeight;
     const sw=Math.max(width,height*aspect)*1.04, sh=sw/aspect;
     const pan=w.zone ? .27+.64*u : (width<height ? .6+.21*u : .45+.51*u);
@@ -63,7 +106,7 @@ export function backdrop(c,view,w) {
     c.drawImage(image,(width-sw)*pan,dy,sw,sh);
     water(c,width,height,t,dy+.75*sh,u*.36);
   }
-  if (!w.zone) birds(c,t,width,height);
+  if (!w.zone && !w.room || w.room==='lookout') birds(c,t,width,height);
   const tint=c.createLinearGradient(0,0,0,height);
   tint.addColorStop(0,'#030d218c'); tint.addColorStop(.27,'#0b1a2900');
   tint.addColorStop(.6,'#2064630a'); tint.addColorStop(1,'#0010248c');
@@ -74,7 +117,7 @@ export function atmosphere(c,view,w) {
   const {w:width,h:height}=view, t=w.fxTime;
   const cam=w.camera;
   sunDust(c,width,height,t,w.zone);
-  if (!w.zone) {
+  if (!w.zone && !w.room || w.room==='light') {
     // Llovizna del mar, con tres velocidades de deriva y distinta profundidad.
     for (let i=0;i<82;i++) {
       const x=width*fract(i*.618034-(t%500)*(.047+.015*(i%3))-cam.x*.0008);

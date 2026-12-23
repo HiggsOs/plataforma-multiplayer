@@ -11,6 +11,8 @@ import { drawHUD } from './hud.js';
 import { drawDrones } from './rescue.js';
 import { glow, ink } from './paint.js';
 import { drawField, drawTurret, drawMark } from './technique-art.js';
+import { interior } from './interiors.js';
+import { instruments } from './instruments.js';
 
 export function drawMission(ctx,view,world,scenery,hud) {
   const cam=world.camera;
@@ -22,18 +24,22 @@ export function drawMission(ctx,view,world,scenery,hud) {
   ctx.lineCap='round';
   ctx.lineJoin='round';
   backdrop(ctx,view,world);
-  const rendered=scenery?.draw(ctx,view,cam,world.progress,world.fxTime,world.launch);
+  const rendered=!world.room && scenery?.draw(ctx,view,cam,world.progress,world.fxTime,world.launch);
   ctx.save();
   cam.apply(ctx,view);
-  if (!rendered) silhouettes(ctx,world);
-  horizon(ctx,world);
-  duelBackdrop(ctx,world);
-  deck(ctx,world);
-  drawBossDanger(ctx,world,true);
-  if (world.witness && cam.worldRect().x1>94*32) drawWitness(ctx,world);
-  props(ctx,world);
+  if (world.room) interior(ctx,world);
+  else {
+    if (!rendered) silhouettes(ctx,world);
+    horizon(ctx,world);
+    duelBackdrop(ctx,world);
+    deck(ctx,world);
+    drawBossDanger(ctx,world,true);
+    if (world.witness && cam.worldRect().x1>94*32) drawWitness(ctx,world);
+    props(ctx,world);
+  }
+  instruments(ctx,world);
   for (const p of world.players) if (p.field) drawField(ctx,p.field);
-  drawDrones(ctx,world);
+  if (!world.room) drawDrones(ctx,world);
   drawVents(ctx,world);
   drawDanger(ctx,world);
   drawBossDanger(ctx,world);
@@ -61,5 +67,11 @@ export function drawMission(ctx,view,world,scenery,hud) {
   atmosphere(ctx,view,world);
   duelLens(ctx,view,world);
   if (hud) drawHUD(ctx,view,world);
+  if (world.transit) {
+    const k=1-Math.abs(world.transit.t/.24-1);
+    ctx.globalAlpha=Math.min(1,Math.max(0,k*1.38));
+    ctx.fillStyle=ink;
+    ctx.fillRect(0,0,view.w,view.h);
+  }
   ctx.restore();
 }

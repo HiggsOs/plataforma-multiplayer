@@ -148,11 +148,11 @@ export function drawSignals(c,w) {
 
 export function drawVents(c,w) {
   for (const v of w.vents) {
-    const left=v.period-v.clock;
+    const left=v.off ? Infinity : v.period-v.clock;
     const live=left<.68;
     place(c,v.x,v.y);
     box(c,-14,-4,28,6,ink,2);
-    for (let i=-2;i<=2;i++) box(c,i*5-1,-4,2,4,left<1.34 ? warm : '#ac825a');
+    for (let i=-2;i<=2;i++) box(c,i*5-1,-4,2,4,v.off ? '#50726c' : left<1.34 ? warm : '#ac825a');
     if (left<1.34) {
       const h=live ? 65 : 12;
       for (let i=0;i<14;i++) {

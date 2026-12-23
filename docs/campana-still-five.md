@@ -44,12 +44,34 @@ La pregunta que abre cada capítulo procede de una acción del anterior. Las esc
 | 6 · Los otros nosotros | Contrastar testimonios con el Equipo Cero. Resolver el encuentro con Sisu según su memoria y lo que él pida. Mantener la escena de su último recuerdo según el guion adjunto. | La quinta identidad, Allos, pide una oportunidad de decidir. Separarla de la intrusión puede costarle la existencia. |
 | 7 · El quinto jugador | Poner a prueba la separación y el destino de evacuación. Mostrar el coste antes de escoger reinicio, libertad, restauración, otra orilla o convergencia. | Si la ruta permite llegar al mar y la promesa se hizo, la última imagen vuelve a la ola pintada en la taza. Esta vez se oye el agua. |
 
+## Rutas de Puerto Áureo
+
+En 2472, la grúa del **Mercado de faroles** y la válvula de la **Casa de bombas** abren entradas distintas a la **Bodega de la Peregrina**. Un canal conecta los dos barrios. Una vez leído el manifiesto se puede bajar al muelle o subir directamente al **Faro de los gemelos**. Allí los espejos responden a la manivela y a los golpes. Si aún no se abrió la esclusa, se regresa por el techo de la bodega.
+
+En 2619, el **Jardín del óxido** ocupa los cimientos del mercado. Tanto las raíces como el tren de la **Estación sumergida** conducen al **Archivo de firmas**. Para reproducir una firma, deja un eco en una placa con **S** y pisa la otra. Dos operativos también pueden ocuparlas a la vez. En la **Torre de señales**, la decisión de la caja negra determina si hay que seguir las boyas del canal o las estrellas del techo.
+
+El mapa pausa el mundo. **Puerto** muestra conexiones, **Zona** muestra alturas y accesos y **Hallazgos** recuerda lo descubierto. El grupo cruza junto y conserva la salud. Al completar la transmisión, elige **Explorar 2472** o **Explorar 2619**. Puedes cambiar de año desde el mapa o la pausa. Cada época conserva su último acceso.
+
+<details>
+<summary>Ocho secretos y sus pistas</summary>
+
+- Escucha la respuesta tras cuatro tañidos en el mercado.
+- Planta la semilla al otro lado de la grúa.
+- Prueba la sonda en lo alto de la casa de bombas y espera unos segundos.
+- En la bodega, busca una máquina de PMaker. Pulsa **S** para jugar y vuelve a pulsar para saltar. El récord se guarda.
+- Mira al este desde la cima del faro.
+- Regresa al lugar donde plantaste la semilla 147 años antes. Las ramas ahora se pueden recorrer.
+- Perfora el billete sobre las vías. Hay una cabina en la torre que lo acepta.
+- Busca un asiento frente al mar en **El último turno**. La escena depende de lo que haya ocurrido en el taller.
+
+</details>
+
 ## Dirección visual
 
 [Estudios del equipo, K-17 y fondos](arte-still-five.md). En 2472 el eclipse recorta los arcos del puerto. Los motores de la nave en descenso tiñen el cielo de naranja. La nave del muelle mantiene sus luces de servicio cian. En 2619 se mantienen las mismas piezas, ahora con sombras frías, vegetación y luz de emergencia. Las figuras llevan escudo, aletas, mochila o anillo para reconocerse en movimiento.
 
 ## Alcance técnico
 
-La campaña local conserva el movimiento de PMaker. Cada operativo tiene su propia [secuencia de ataques, picado y técnica especial](combate-still-five.md). El grupo comparte las decisiones. En `still-five.campaign.v1` se guardan los hitos, las decisiones, los rescates y las posiciones de los chasis de la zona actual. Al volver se parte del último punto de control. Las ranuras clásicas siguen independientes.
+La campaña local conserva el movimiento de PMaker. Cada operativo tiene su propia [secuencia de ataques, picado y técnica especial](combate-still-five.md). El grupo comparte las decisiones. En `still-five.campaign.v1` se guardan los hitos, las decisiones, los rescates, las máquinas activadas, los secretos, los accesos y las posiciones de los chasis de ambas épocas. Al volver se parte del último punto de control. Las ranuras clásicas siguen independientes.
 
 Three.js proyecta una unidad por baldosa y dibuja las naves en perspectiva. Canvas dibuja el muelle, los personajes y las señales de peligro. También sustituye las naves si falta WebGL 2. La música, el ambiente y los avisos se sintetizan con Web Audio. Los mensajes de radio se leen en pantalla. Los capítulos posteriores, las voces grabadas y el juego en red de campaña quedan fuera de esta demo.

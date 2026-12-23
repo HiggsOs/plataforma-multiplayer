@@ -16,7 +16,11 @@ Los mundos también se comparten con un enlace (`...#lvl=...`) que lleva el mund
 
 ## STILL FIVE · Campaña
 
-Abre **Campaña**, elige un retrato y pulsa **Iniciar misión**. Puerto Áureo abarca el prólogo y el primer capítulo para 1 a 4 jugadores locales. Para unirse, pulsa saltar en cada dispositivo durante la selección.
+Abre [Campaña](http://localhost:8000/#campana), elige un retrato y pulsa **Iniciar misión**. Puerto Áureo abarca el prólogo y el primer capítulo para 1 a 4 jugadores locales. Para unirse, pulsa saltar en cada dispositivo durante la selección.
+
+Tras abrir el puente, puedes entrar por el mercado o bajar a la casa de bombas. Hay nueve zonas conectadas a los dos muelles, 21 pasajes de ida y vuelta y ocho secretos. Lo que hagas en 2472 puede cambiar los caminos de 2619.
+
+Pulsa **S** junto a un acceso o una máquina. Usa **S + Espacio** para bajar por una pasarela. **M** abre el mapa y pausa la partida. Usa **V** si alguien juega con el teclado derecho o toca **Mapa**. Consulta **Zona** para ver los pisos y las salidas. Al terminar, **Final y exploración** permite volver a las dos épocas con el desenlace intacto.
 
 En [Duelos](http://localhost:8000/#duelos) puedes enfrentarte directamente al Testigo y al Prototipo. Elige **Normal** o **Desafío**, un operativo y un rival. Cada intento empieza con cinco cargas de salud y conserva intacta la partida de campaña. En el selector, **S** cambia de rival, **E** alterna la dificultad y **Enter** inicia el combate.
 
@@ -46,7 +50,7 @@ Contra los jefes, el rombo turquesa señala el momento de atacar. La línea bajo
 
 En la selección de operativos puedes comparar **Bocetos**, **Reposo**, **Carrera**, **Salto** y **Combate**. El juego y las vistas previas comparten el dibujo articulado de cada personaje.
 
-Las elecciones y el último punto de control se guardan en el navegador, aparte de las partidas de juego libre. **Nueva campaña** permite probar otra ruta. En la [guía de campaña](docs/campana-still-five.md) se explican las decisiones, el alcance de la demo y el arco de los siete capítulos. Los [bocetos](docs/arte-still-five.md) incluyen al equipo, K-17 y las dos panorámicas.
+Las elecciones, los accesos y los hallazgos se guardan en el navegador, aparte de las partidas de juego libre. **Nueva campaña** permite probar otra ruta. La [guía de campaña](docs/campana-still-five.md) explica las decisiones y el arco de los siete capítulos. Los [bocetos](docs/arte-still-five.md) y [fondos de Puerto Áureo](docs/arte-puerto-aureo.md) muestran al equipo, K-17 y el puerto en las dos épocas.
 
 Con WebGL 2, Three.js dibuja las dos Peregrinas y el atracadero. La campaña también se puede jugar en Canvas 2D. Web Audio genera la música y los efectos en el navegador.
 

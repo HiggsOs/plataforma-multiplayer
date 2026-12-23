@@ -62,7 +62,8 @@ function pose(e,t) {
   const brace=guarded(e) ? (e.state==='guard' ? ramp(f,0,.4) : 1) : 0;
   const block=e.block>0 ? Math.sin(e.block/.19*Math.PI) : 0;
   const hit=e.hurt/.16;
-  const breathe=Math.cos(t*3+e.id)*.9*(1-fold);
+  // El identificador de una patrulla interior también contiene el nombre de la sala.
+  const breathe=Math.cos(t*3+e.home*.03)*.9*(1-fold);
   const walk=e.walk && !dodge && !live ? 1 : 0;
   const step=walk*Math.cos(e.stride), lift=walk*Math.sin(e.stride);
   const light=down ? '#753b2e' : rest ? glowBlue : aim || live ? pale : brace ? gold : red;

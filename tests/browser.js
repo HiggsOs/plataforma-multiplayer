@@ -11,6 +11,7 @@ import { server, wss } from '../server.js';
 import { testDuels } from './duels-browser.js';
 import { testCombat } from './combat-browser.js';
 import { testSentries } from './sentries-browser.js';
+import { testExploration } from './exploration-browser.js';
 
 const pw = path.join(homedir(), '.cache/ms-playwright');
 const chrome = process.env.CHROME ?? (existsSync(path.join(pw, 'chrome-wrap.sh')) ? path.join(pw, 'chrome-wrap.sh')
@@ -90,6 +91,7 @@ try {
   await testDuels(A);
   await testCombat(A);
   await testSentries(A);
+  await testExploration(A);
   for (const t of [A, B, C]) t.close();
 } finally {
   ch.kill(); for (const c of wss.clients) c.terminate(); wss.close(); server.close();

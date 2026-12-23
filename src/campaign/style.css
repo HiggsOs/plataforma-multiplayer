@@ -291,3 +291,36 @@
   .duel-menu .challengers.patrols { margin-bottom: 12px; }
   .patrols + .operators { margin-bottom: 10px; }
 }
+
+/* Carta de navegación. La cuadrícula se ajusta al área útil al rotar. */
+.sf.mission-tools .map-toggle { width: auto; padding: 0 12px; border-radius: 22px; font-size: 13px; }
+.sf.atlas { background: #04111bba; padding: clamp(7px,3vmin,42px); }
+.chart { margin: auto; display: grid; width: min(960px,100%); height: min(670px,100%);
+  grid-template-rows: auto auto minmax(120px,1fr) auto;
+  border: 1px solid #3c5d63; border-top: 3px solid var(--teal); padding: clamp(12px,3vmin,34px);
+  background: radial-gradient(ellipse at 62% 58%,#14313bf5,#051620fc 74%);
+  box-shadow: 0 22px 100px #010b14b5; }
+.chart header, .chart nav { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.chart header button { color: #abd2cb; background: #193239; font-size: 14px; flex: none; }
+.chart h2 { font-size: clamp(20px,3.4vw,32px); margin: 6px 0 13px; }
+.chart nav { border-bottom: 1px solid #4e7370; justify-content: start; }
+.chart nav button { padding: 9px 13px; font-size: 14px; }
+.chart nav button[aria-pressed=true] { color: var(--ink); background: var(--teal); }
+.chart canvas { width: 100%; height: 100%; min-width: 0; }
+.chart:has(nav button:first-child[aria-pressed=true]) canvas { cursor: pointer; }
+.sf .chart p { border-top: 1px solid #4e7370; padding-top: 12px; color: #bde8e1; font-size: clamp(13px,2.3vmin,16px); }
+.logbook:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 0; overflow: auto; }
+.logbook span { display: flex; align-items: center; color: #8ea6a6; font-size: clamp(13px,2.4vmin,17px); }
+.logbook b { border: 1px solid currentColor; font: 600 13px monospace; padding: 7px; margin-right: 12px; }
+.logbook .found { color: var(--paper); }
+.logbook .found b { color: var(--teal); }
+@media (max-width: 535px), (max-height: 420px) {
+  .chart nav button, .chart header button { padding: 7px 9px; font-size: 12px; }
+  .chart small { font-size: 10px; }
+  .sf.mission-tools .map-toggle { padding: 0 9px; font-size: 12px; }
+  .logbook b { font-size: 11px; padding: 4px; margin-right: 7px; }
+}
+@media (max-height: 440px) {
+  .chart h2 { margin-block: 2px 6px; font-size: 20px; }
+  .sf .chart p { padding-top: 5px; }
+}

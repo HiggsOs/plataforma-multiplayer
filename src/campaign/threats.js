@@ -37,6 +37,7 @@ export function createThreats(w,save) {
 
 function environment(w,dt) {
   for (const v of w.vents) {
+    if (v.off) continue;
     const prev = v.clock;
     v.clock = (prev+dt)%v.period;
     if (prev < v.period-1.34 && v.clock >= v.period-1.34) w.sound('hiss',v.x);
