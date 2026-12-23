@@ -19,7 +19,7 @@ export function rescueDrones(save) {
 }
 
 export function nearbyDrone(w,p) {
-  if (w.zone || !p.onGround || p.dead) return;
+  if (w.room || w.zone || !p.onGround || p.dead) return;
   return w.drones.find(d => !d.fixed && Math.abs(center(p)-d.home)<T*1.1 && Math.abs(feet(p)-d.base)<6);
 }
 

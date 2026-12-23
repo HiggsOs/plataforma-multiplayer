@@ -6,7 +6,7 @@ const black='#05131d', dark='#102532', olive='#30564d', edge='#64928c', honey='#
 const pi=Math.PI;
 
 // Tiras de tela con la misma ráfaga que mueve la hierba y las cadenas.
-function pennant(c,t,length,color) {
+export function pennant(c,t,length,color) {
   const wave=u => Math.sin(t*4.3-u*5.4)*u*4+Math.cos(t*2.5-u)*u*2;
   c.fillStyle=color;
   c.beginPath(); c.moveTo(0,0);
@@ -42,7 +42,7 @@ function lantern(c,t,side=1) {
   c.restore();
 }
 
-function plants(c,seed,t,green,s=1) {
+export function plants(c,seed,t,green,s=1) {
   const wind=.2*Math.sin(t*2.4+seed);
   place(c,0,0,0,s,s);
   for (let i=0;i<14;i++) {
@@ -83,7 +83,7 @@ function pile(c,height,t,wet) {
   if (wet) weeds(c,t,83);
 }
 
-function railing(c,len,t) {
+export function railing(c,len,t) {
   const n=Math.max(1,Math.ceil(len/49));
   for (let i=0;i<=n;i++) {
     const x=len*i/n;
@@ -96,7 +96,7 @@ function railing(c,len,t) {
   }
 }
 
-function catwalk(c,len,green,t) {
+export function catwalk(c,len,green,t) {
   shape(c,'M0 0L15 14H23L29 1Z',ink);
   line(c,black,4,6,4,20,14,len-20,14,len-6,4);
   box(c,0,1,len,7,dark,2,black);
@@ -113,7 +113,7 @@ function catwalk(c,len,green,t) {
   }
 }
 
-function wharf(c,len,t,green,seed) {
+export function wharf(c,len,t,green,seed) {
   const n=Math.max(1,Math.round(len/155));
   if (len>120) {
     const spacing=(len-98)/n;

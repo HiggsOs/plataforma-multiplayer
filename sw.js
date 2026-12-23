@@ -1,12 +1,15 @@
 // Service worker: permite instalar la app y jugar sin internet (menos el modo en línea).
 // Red primero: si hay conexión siempre se usa la versión nueva del juego; si no, la última guardada.
 // Si la red no responde en 3 s (servidor apagado, señal mala) se abre la versión guardada en vez de esperar.
-const CACHE = 'pmaker-v7';
+const CACHE = 'pmaker-v8';
 const WAIT = 3000;
 let slowUntil = 0;   // hasta cuándo se considera que la red no responde
 const CORE = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'src/campaign/style.css', 'src/campaign/art/bahia.webp', 'src/campaign/art/turbina.webp',
-  'src/campaign/art/equipo.webp', 'src/campaign/art/k17.webp'];
+  'src/campaign/art/equipo.webp', 'src/campaign/art/k17.webp',
+  'src/campaign/art/mercado.webp', 'src/campaign/art/jardin.webp', 'src/campaign/art/bombas.webp',
+  'src/campaign/art/bodega.webp', 'src/campaign/art/eclipse.webp', 'src/campaign/art/estacion.webp',
+  'src/campaign/art/archivo.webp', 'src/campaign/art/senales.webp'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(

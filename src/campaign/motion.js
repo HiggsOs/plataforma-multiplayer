@@ -76,13 +76,14 @@ export function pose(m, index, t, flags) {
   const shift=(move?.shift ?? 0)*weightShift;
   const cast=flags.attack?.special ? weightShift : 0;
   const dive = !!flags.attack?.dive;
-  const crouch=land*land*22*weight+(move ? move.hips*weightShift : pull*14+drive*7)+12*guard+45*fallen+use*11;
+  const seat=ease(flags.seated || 0);
+  const crouch=land*land*22*weight+(move ? move.hips*weightShift : pull*14+drive*7)+12*guard+45*fallen+use*11+seat*43;
   const hips = [-100,-99,-92,-105][index]+crouch+dash*12+
     (6+5*Math.cos(phase*tau*2-1.1))*stride+1.4*breathe*(1-stride);
   const rest = flags.wallSliding ? -.23 : [.04,.15,.24,-.05][index]+[.27,.44,.25,.24][index]*run+
     .012*breathe+crouch*.008+.42*dash-(glide ? .26 : 0)-pull*.28+drive*[.87,-.61,.52,.16][index]-
     hurt*.58+fallen*.53+use*.18;
-  const lean=move ? mix(rest,move.lean,weightShift) : rest;
+  const lean=move ? mix(rest,move.lean,weightShift) : mix(rest,-.13+breathe*.02,seat);
   const legs = [-1,1].map(side => {
     const [x,lift,rot] = foot((phase+(side<0 ? .5 : 0))%1);
     const forward = side === 1;
@@ -94,7 +95,7 @@ export function pose(m, index, t, flags) {
     const fx = mix(mix(mix(idle,x,run),side*(move?.stance ?? 51),brace),reach-liftOff*23,air);
     const knee=dive ? mix(tuck,index===1 ? (forward ? 0 : 49) : index===3 ? 4 : 51,drive) : tuck;
     const fy = mix(lift*run*(1-brace),mix(knee,forward ? 62 : 10,liftOff),air);
-    return { ...leg(side*9+shift,hips,fx,-10-fy),
+    return { ...leg(side*9+shift,hips,mix(fx,47+9*side,seat),-10-fy),
       tilt: mix(rot*run*(1-brace),forward ? -.2 : .88,air) };
   });
   const swing = Math.cos(tau*phase-.65)*stride;
@@ -125,6 +126,7 @@ export function pose(m, index, t, flags) {
       aim(-.94,-1.69,guard);
       aim(.27,-1.45,use);
     }
+    aim(-.32,-1.04,seat);
     aim(.36*side,-.16,hurt);
     aim(-.92,-.36,fallen);
     return { angle, elbow };
