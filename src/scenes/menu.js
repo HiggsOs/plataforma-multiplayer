@@ -6,21 +6,26 @@ import { drawMenuBackground } from '../game/render.js';
 import { install } from '../core/install.js';
 
 export function MenuScene({ shared, view } = {}) {
-  let app, t = 0;
+  let app, t = 0, home;
   const play = (levels, back = () => app.go('menu', { shared })) => app.go('lobby', { levels, back });
 
   const installApp = async () => {
     if (await install.prompt() === 'ios') toast('En Safari: botón Compartir ⬆ → “Agregar a inicio”', 5000);
   };
-  const main = () => app.ui(panel(
-    h('h1', {}, 'PMaker'),
-    h('p', { className: 'hint' }, 'Plataformas cooperativas · 1 a 4 jugadores'),
-    btn('▶ Jugar', slots),
-    btn('🌐 En línea', () => app.go('online')),
-    btn('🛠 Crear mundo', () => app.go('editor')),
-    btn('📂 Mis mundos', mine),
-    shared && btn(`🔗 Mundo compartido: “${shared.name}”`, sharedView),
-    installBtn(),
+  const main = () => app.ui(home = h('main', { className: 'sf home' },
+    h('div', { className: 'home-content' },
+      h('div', { className: 'wordmark' }, h('h1', {}, 'STILL FIVE'), h('i')),
+      h('nav', {},
+        btn(['Campaña', h('span', {}, '→')], () => app.go('campaign'), { className: 'primary' }),
+        btn('Duelos', () => app.go('campaign',{ duels:true }), { className:'duel-link' }),
+        h('small', {}, 'PMaker  /  Juego libre'),
+        btn('Jugar mundos', slots),
+        btn('En línea', () => app.go('online')),
+        btn('Crear mundo', () => app.go('editor')),
+        btn('Mis mundos', mine),
+        shared && btn(`Mundo compartido · ${shared.name}`, sharedView),
+        installBtn())),
+    h('div', { className: 'location' }, h('small', {}, 'Puerto Áureo'), 'Día de la Reparación  /  2472'),
   ));
   // El aviso de "se puede instalar" puede llegar con el menú ya abierto: el botón aparece solo
   const installBtn = () => {
@@ -82,6 +87,6 @@ export function MenuScene({ shared, view } = {}) {
   return {
     enter(a) { app = a; view === 'slots' ? slots() : shared ? sharedView() : main(); },
     update(dt) { t += dt; },
-    render(ctx, v) { drawMenuBackground(ctx, v, t); },
+    render(ctx, v) { if (!home?.isConnected) drawMenuBackground(ctx, v, t); },
   };
 }

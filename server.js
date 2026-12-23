@@ -11,8 +11,9 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +process.env.PORT || 8000;
 const MAX_PER_ROOM = 4;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json',
-  '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
-const FILES = new Set(['index.html', 'style.css', 'manifest.webmanifest', 'sw.js']);
+  '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp' };
+const FILES = new Set(['index.html', 'style.css', 'manifest.webmanifest', 'sw.js',
+  'node_modules/three/build/three.module.js', 'node_modules/three/build/three.core.js']);
 
 // --- Archivos estáticos: sólo el juego (index.html, style.css, src/, íconos y lo de la app instalable) ---
 export const server = http.createServer(async (req, res) => {
