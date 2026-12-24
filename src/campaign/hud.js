@@ -2,13 +2,14 @@ import { T } from '../game/tiles.js';
 import { stages, crew } from './route.js';
 import { controls } from './keys.js';
 import { canCast, kits } from './techniques.js';
-import { center, clamp } from './combat.js';
+import { center, feet, clamp } from './combat.js';
+import { nearbyAlly, rescueTime } from './aid.js';
 import { nearbyDrone } from './rescue.js';
-import { nearbySite, objective, waypoints } from './explore.js';
+import { nearbySite, objective, waypoints, guardian } from './explore.js';
 import { ready } from './districts.js';
 import { cabinetHUD } from './memories.js';
 import { arenas, curve, progressOf } from './boss-patterns.js';
-import { guarded, open as exposed } from './stances.js';
+import { guarded, open as exposed, sentinels } from './stances.js';
 import { ink, glowBlue, shape, line, box, disc, ring, place } from './paint.js';
 
 const paper='#fff1cf', copper='#ffb17a', glass='#061b25df';
@@ -39,6 +40,16 @@ function vitals(c,p,index) {
     shape(c,'M-2 -7L-4 -13L3 -10L2 -7Z',color);
   }
   place(c,0,25);
+  if (p.aid) {
+    const f=p.aid.elapsed/rescueTime;
+    box(c,-8,-8,114,17,glass,8);
+    line(c,copper,2.5,-1,0,7,0);
+    line(c,copper,2.5,3,-4,3,4);
+    box(c,15,-2,82,4,'#554640',2);
+    if (f>0) box(c,15,-2,82*f,4,glowBlue,2);
+    c.restore(); c.restore();
+    return;
+  }
   const kit=kits[p.index], ready=canCast(p);
   const f=ready ? 1 : p.specialCd ? 1-p.specialCd/kit.cd : 0;
   box(c,-8,-8,114,17,glass,8);
@@ -69,6 +80,8 @@ function plate(c,x,y,text,color,size,bg=glass) {
 function guidance(w,p) {
   const step=w.progress.step;
   const key=controls(p.device);
+  const ram=w.enemies.find(e=>e.ram && e.state==='aim');
+  if (ram) return controls(ram.focus.device).down+'  Para el ariete justo al contacto';
   if (w.room) {
     if (w.room==='hold' && w.local.game && Math.abs(center(p)/T-55)<1.2) return null;
     const elapsed=w.t-(w.arrival?.start ?? 0);
@@ -82,6 +95,7 @@ function guidance(w,p) {
     case 'bridge':
       if (w.cleared(step)) return null;
       if (center(p)<6*T && w.t<5) return key.move+'  Mover     '+key.jump+'  Saltar';
+      if (w.enemies[0].flank && !exposed(w.enemies[0])) return key.jump+'  Salta el ataque doble';
       if (w.enemies[0].state==='aim') return key.down+'  Para la pinza al cerrarse el círculo';
       if (exposed(w.enemies[0])) return key.hit+'  Golpea el núcleo abierto';
       return key.hit+'  Atacar     '+key.special+'  Especial     '+key.down+'  Parar';
@@ -90,7 +104,7 @@ function guidance(w,p) {
       if (center(p)>19*T && center(p)<27*T) return key.dash+'  Esquivar';
       break;
     case 'yard':
-      if (!w.cleared(step) && center(p)>53*T) return 'Esquiva con '+key.dash+' y golpea por detrás';
+      if (!w.cleared(step) && center(p)>53*T) return key.dash+'  Cruza la carga al cerrarse el círculo';
       break;
     case 'seal':
       if (!w.cleared(step) && center(p)>81*T) return key.down+' + '+key.hit+'  Picado en el aire';
@@ -118,11 +132,14 @@ function siteMarker(c,w,size) {
     }
     if (d.id==='whale' && w.t-w.local.activated.whale<7) return true;
     const label=d.id==='bell' && w.local.note ? 'Tañer  '+w.local.note+'/4' : d.label;
-    const text=controls(p.device).down+'   '+label;
+    const guard=guardian(w,d);
+    if (guard && (guard.state==='aim' || guard.state==='live')) return true;
+    const text=guard ? 'Desactiva '+(guard.kind==='watch' ? 'la ' : 'el ')+sentinels[guard.kind].name :
+      controls(p.device).down+'   '+label;
     c.font='600 '+size+'px system-ui';
     const half=c.measureText(text).width/2+18;
     const x=sx+(d.x*T-cam.x)*cam.zoom, y=sy+(d.y*T-cam.y)*cam.zoom;
-    const color=d.open===false ? copper : glowBlue;
+    const color=guard || d.open===false ? copper : glowBlue;
     plate(c,clamp(x,half,cam.vw-half),Math.max(69,y-Math.max(70,(d.target ? 90 : 80)*cam.zoom)-12),text,ink,size,color);
     return true;
   }
@@ -130,7 +147,7 @@ function siteMarker(c,w,size) {
   const points=[...w.devices,...w.exits].filter(d=>goals.includes(d.id));
   const prom=points.map(d=>({
     x:sx+(d.x*T-cam.x)*cam.zoom,y:sy+(d.y*T-(d.target ? 86 : 64)-cam.y)*cam.zoom,
-    exit:!!d.target,
+    exit:!!d.target || !!guardian(w,d),
   }));
   const shown=prom.filter(({x,y})=>x>15 && x<cam.vw-15 && y>34 && y<cam.safe().h-12);
   if (shown.length) {
@@ -152,6 +169,33 @@ function siteMarker(c,w,size) {
     c.restore();
   }
   return true;
+}
+
+function rescueMarker(c,w,size) {
+  const cam=w.camera,[sx,sy]=cam.center(), {h}=cam.safe();
+  let prompt=false;
+  for (const q of w.players) {
+    if (!q.aid) continue;
+    const x=sx+(center(q)-cam.x)*cam.zoom, y=sy+(feet(q)-41-cam.y)*cam.zoom;
+    const p=q.aid.helper || w.players.find(p=>nearbyAlly(w,p)===q);
+    if (p && !prompt) {
+      prompt=true;
+      if (q.aid.elapsed>.2) continue;
+      const hint='P'+(p.slot+1)+'  ·  Mantén '+controls(p.device).down+' para reanimar';
+      c.font='600 '+size+'px system-ui';
+      const half=c.measureText(hint).width/2+14;
+      plate(c,clamp(x,half,cam.vw-half),clamp(y-36*cam.zoom-17,72,h-50),hint,ink,size,glowBlue);
+    } else if (x<14 || x>cam.vw-14 || y<15 || y>h-12) {
+      place(c,clamp(x,19,cam.vw-19),clamp(y,77,h-50));
+      disc(c,0,0,11,glass,copper);
+      line(c,copper,2.4,-4,0,4,0);
+      line(c,copper,2.4,0,-4,0,4);
+      c.rotate(Math.atan2(y-sy,x-sx));
+      line(c,copper,2.4,12,-4,16,0,12,4);
+      c.restore();
+    }
+  }
+  return prompt;
 }
 
 function target(c,w,size) {
@@ -209,7 +253,7 @@ function rival(c,w,width,height,touch,size) {
   let name=w.spar?.name ?? arenas[b.kind].name;
   if (w.spar && !landscape) {
     const action=open ? 'Vulnerable' : b.state==='dodge' ? 'Esquiva' :
-      b.state==='aim' || b.state==='live' ? (b.retort ? 'Contraataque' : 'Ataque') :
+      b.state==='aim' || b.state==='live' ? (b.flank ? 'Dos flancos' : b.retort ? 'Contraataque' : 'Ataque') :
       guarded(b) ? 'Guardia' : '';
     if (action) name+='  ·  '+action;
   }
@@ -278,10 +322,13 @@ export function drawHUD(c,view,w) {
     c.restore();
   });
   c.restore();
-  if (!w.spar) target(c,w,size);
+  const rescuing=!solo && rescueMarker(c,w,size);
+  if (!w.spar && !rescuing) target(c,w,size);
   const y=touch ? (width<height ? height-203 : 68) : height-36;
   if (w.spar || w.duel?.engaged) {
     rival(c,w,width,height,touch,size);
+  } else if (rescuing) {
+    return;
   } else if (w.message && w.t<w.message.until) {
     const {from,text,until}=w.message;
     c.save();

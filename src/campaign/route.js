@@ -74,7 +74,7 @@ export const posts = [
   [
     ['gun','robot',24,11,21,26],
     ['watch','robot',19,11,15,21],
-    ['shield','beacon',61,10,56,65],
+    ['shield','beacon',61,10,56,65,'lunge'],
     ['gun','beacon',68,10,65,71],
     ['boss','prototype',88,10,78,95],
   ],

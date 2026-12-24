@@ -12,7 +12,7 @@ function connect(w,x,y,color,dir,strong=false) {
 // Se puede rodear al custodio. El Prototipo solo baja la guardia al
 // terminar una serie o al recibir una parada perfecta.
 export function protectedSide(e,dir) {
-  if (e.sentry) return dir!==e.dir && guarded(e);
+  if (e.sentry) return (e.flank || dir!==e.dir) && guarded(e);
   if (e.state === 'recover' || e.state === 'stun') return false;
   return e.kind === 'shield' && dir !== e.dir || e.kind === 'boss' && e.state !== 'down';
 }
@@ -40,7 +40,8 @@ export function hitEnemy(w,e,p,amount,dir,{
     if (e.sentry) blocked(w,e,p);
     if (e.sentry && e.block>.12) return false;
     e.block = .19;
-    const edge=e.sentry ? e.x+e.dir*(e.kind==='shield' ? 35 : 25) : x;
+    e.blockSide=e.flank ? -dir : e.dir;
+    const edge=e.sentry ? e.x+e.blockSide*(e.kind==='shield' ? 35 : 25) : x;
     w.effect('block',edge,y,'#ffcd83',dir,.21);
     w.burst(edge,y,'#ffca75',4,-dir);
     w.sound('block',edge);

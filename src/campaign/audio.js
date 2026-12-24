@@ -277,7 +277,20 @@ export class HarborAudio {
       case 'jump': noise(330,1370,.24,.27); tone(140,385,.19,.049); break;
       case 'spring': bell(586); tone(320,680,.26,.102); break;
       case 'dash': noise(4600,290,.32,.44); tone(318,68,.26,.1,0,'triangle'); break;
+      case 'pivot':
+        clank(277,.17); tone(440,660,.12,.12,0,'triangle');
+        tone(660,990,.13,.14,.12,'triangle'); noise(480,2100,.36,.18); break;
+      case 'capacitor':
+        tone(176,530,.7,.08,0,'triangle',.15);
+        for (let i=0;i<3;i++) tone(540+90*i,396,.12,.08,i*.22); break;
+      case 'breaker':
+        clank(186,.16); tone(672,46,.6,.11,0,'triangle');
+        noise(3520,132,.45,.2); bell(493,.38,.089); break;
+      case 'discharge':
+        tone(210,43,.36,.21,0,'triangle'); noise(3800,410,.35,.42);
+        for (let i=0;i<4;i++) noise(7410,920,.085,.19,i*.075); break;
       case 'guard': clank(360,.13); bell(837,0,.06); break;
+      case 'link': bell(440,0,.067); bell(661,.09,.061); tone(165,330,.27,.073); break;
       case 'parry': noise(7600,1100,.2,.28); bell(988); bell(1479,.045); break;
       case 'deflect':
         tone(160,38,.52,.25); noise(1700,140,.55,.31);

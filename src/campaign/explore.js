@@ -12,6 +12,7 @@ const labels = {
   lens:'Encender el faro',twin:'Mirar al este',roots:'Soltar las raíces',tree:'Escuchar',
   power:'Dar corriente',ticket:'Perforar billete',padL:'Dejar eco',padR:'Dejar eco',
   print:'Rastrear a K-17',sonar:'Localizar cápsula',scope:'Trazar ruta',cup:'Sentarse',
+  lightFuse:'Cortar bobinas del faro',towerFuse:'Cortar bobinas de la torre',
 };
 const latch = {
   crane:'La grúa está en las vigas.',drain:'La válvula está en el fondo.',
@@ -19,7 +20,7 @@ const latch = {
   power:'Falta corriente en la vía alta.',print:'Falta la firma de K-17.',
   signal:'Falta la señal de la torre.',ticket:'Admite un billete de la estación.',
 };
-const singleUse = new Set(['crane','seed','drain','manifest','west','east','roots','power','ticket','print']);
+const singleUse = new Set(['crane','seed','drain','manifest','west','east','roots','power','ticket','print','lightFuse','towerFuse']);
 const anchors = {civil:['buoyA','buoyB','sonar'],archive:['starA','starB','scope']};
 export const path = save => anchors[save.anchor] || [];
 const plates=['padL','padR'];
@@ -44,7 +45,8 @@ export function portals(save,room) {
 
 export function buildSites(w) {
   w.exits=portals(w.progress,w.room || 'dock');
-  w.devices=districts[w.room]?.devices.map(([id,x,y])=>({id,x,y,label:labels[id]})) || [];
+  const plan=districts[w.room];
+  w.devices=plan?.devices.map(([id,x,y])=>({id,x,y,label:labels[id],breaker:plan.breaker?.device===id})) || [];
   w.local={turned:{west:0,east:0},activated:{}};
   w.platforms=[];
   const tram=districts[w.room]?.tram;
@@ -99,6 +101,15 @@ export function nearbySite(w,p) {
   return w.devices.find(d=>near(p,d) && usable(w,d)) || w.exits.find(d=>near(p,d));
 }
 
+export function guardian(w,d) {
+  const plan=districts[w.room];
+  const lock=d.breaker ? plan.breaker : plan?.lock;
+  if (lock && lock.device===d.id && !has(w.progress,d.id)) {
+    const e=w.enemies[lock.post];
+    if (e.hp) return e;
+  }
+}
+
 export function mirrorStep(w,id) {
   if (has(w.progress,id)) return 2;
   return (w.local.turned[id]+(id==='east' ? 1 : 0))%4;
@@ -133,6 +144,9 @@ function useDevice(w,d,p) {
       break;
     case 'whale': wake(w,d,id,null,'whalesong'); break;
     case 'manifest': wake(w,d,id,'PA-04. El ascensor de abajo vuelve al puente.'); break;
+    case 'lightFuse': case 'towerFuse':
+      wake(w,d,id,id==='lightFuse' ? 'Bobinas del faro desconectadas.' : 'Vía segura en la torre.','breaker');
+      break;
     case 'arcade':
       if (local.game && !local.game.over) {
         if (!local.game.h) local.game.v=83;
@@ -183,6 +197,10 @@ function useDevice(w,d,p) {
 export function useSite(w,p) {
   const d=nearbySite(w,p);
   if (!d) return false;
+  if (guardian(w,d)) {
+    say(w,d.breaker ? 'Desarma al centinela para cortar las bobinas.' : districts[w.room].lock.hint,'Blindaje',2.8);
+    return false; // El botón aún puede parar el golpe del guardián.
+  }
   if (d.target) {
     if (!d.open) {
       const reason=d.seal && !has(w.progress,d.seal) ? latch[d.seal] :

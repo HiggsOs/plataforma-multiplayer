@@ -261,6 +261,7 @@ export function CampaignScene({duels=false,training=false,patrols=false}={}) {
       ['Continuar',play],['Cambiar operativo',()=>choose((players[0].char+1)%crew.length)],
       ['Reiniciar práctica',start],['Ir a duelos',showDuels],['Salir al menú',home],
     ]);
+    if (players.length>1) help.push(['Reanimar','Mantén el botón de parar un segundo junto al compañero caído.']);
     if (challenge) return dialog('pause',world.spar ? 'Centinelas  /  '+world.spar.name :
       (expert ? 'Desafío' : 'Duelos')+'  /  '+arenas[world.duel.kind].name,'Pausa',
       [['Objetivo',world.spar?.hint ?? stages[challenge].task],...help],[

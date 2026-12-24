@@ -34,7 +34,7 @@ export function actionPose(p) {
   const fallen = p.dead ? ease((1.14-p.respawnT)*2.6) : 0;
   const hurt = p.dead ? 0 : ease((p.hurtTime || 0)*3);
   const guard = ease((p.parry || 0)*16);
-  const use = Math.sin(Math.PI*(p.useTime || 0)/.29);
+  const use = p.helping && !guard ? 1 : Math.sin(Math.PI*(p.useTime || 0)/.29);
   if (!a) return { pull:0, drive:0, swing:0, guard, fallen, hurt, use };
   const release = ease((a.t-a.start*.56)/(a.start*.44));
   const settle = ease((a.t-a.end)/(a.duration-a.end));

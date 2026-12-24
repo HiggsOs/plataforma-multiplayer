@@ -10,6 +10,8 @@ import { arenas, state } from './boss-patterns.js';
 import { capacity, rescueDrones, nearbyDrone, repair, fly } from './rescue.js';
 import { districts, endOf, has, ready } from './districts.js';
 import { buildSites, updateSites, useSite, roomName } from './explore.js';
+import { leaveBody, rememberFloor, rescueHealth, updateAid } from './aid.js';
+import { createCoils } from './coils.js';
 
 export * from './route.js';
 
@@ -94,6 +96,7 @@ class Mission extends World {
   }
 
   loadArea(save) {
+    this.coils=[];
     const entry=endOf(save.entry);
     this.room=entry && entry.room!=='dock' ? entry.room : null;
     if (entry) this.spawn={x:entry.x*T,y:entry.y*T};
@@ -125,6 +128,13 @@ class Mission extends World {
     if (!plan) return createThreats(this,this.progress);
     this.enemies=(plan.posts || []).map(([kind,...coords],i)=>
       machine([kind,this.progress.step,...coords],this.room+i,this.players.length-1,this.progress));
+    const lock=plan.lock;
+    if (lock && (has(this.progress,lock.device) || lock.keys.every(id=>has(this.progress,id)))) {
+      // Recorriendo los dos ramales se deja sin alimentación la máquina.
+      // También se respetan los lectores ya abiertos en partidas anteriores.
+      Object.assign(this.enemies[lock.post],{hp:0,state:'down',elapsed:2});
+    }
+    this.coils=createCoils(plan,this.progress);
     const drained=this.room==='pumps' && has(this.progress,'drain');
     this.vents=(plan.vents || []).map(([x,y,period],i)=>
       ({x:x*T,y:y*T,period,clock:period*(i%2 ? .6 : .12),off:drained}));
@@ -145,9 +155,10 @@ class Mission extends World {
       this.resetPending=false;
       this.freeze=this.camera.shake=0;
       for (const p of this.players) {
-        const {hp,specialCd}=p;
+        const {hp,specialCd,dead}=p;
         this.spawnFighter(p);
-        p.hp=Math.max(1,hp);
+        if (dead) leaveBody(this,p);
+        else p.hp=hp;
         p.specialCd=specialCd;
       }
       if (save.k17==='sisu') Object.assign(this.mechanic,{x:this.spawn.x-42,y:this.spawn.y});
@@ -159,19 +170,20 @@ class Mission extends World {
     if (transit.t>=.48) this.transit=null;
   }
 
-  spawnFighter(p) {
+  spawnFighter(p,at=null) {
     super.place(p);
     const slot = p.slot-(this.players.length-1)/2;
     const pos = this.spawn.x+slot*29;
     const safe = x => this.level.standable(x,this.spawn.y) &&
       !this.level.def(Math.floor((x+p.w/2)/T),Math.floor(this.spawn.y/T)-1).solid;
-    if (safe(pos)) p.x = pos-p.w/2;
-    else p.x = this.spawn.x-p.w/2;
+    p.x=(at ? at.x : safe(pos) ? pos : this.spawn.x)-p.w/2;
+    if (at) p.y=at.y-p.h;
     p.facing = this.room ? (this.spawn.x>this.level.w*T/2 ? -1 : 1) : this.progress.step === 'cell' ? -1 : 1;
-    p.ground=this.level.def(Math.floor(center(p)/T),Math.floor(this.spawn.y/T));
+    p.ground=this.level.def(Math.floor(center(p)/T),Math.floor(feet(p)/T));
     p.standOn=null;
     p.seated=0;
     resetFighter(p);
+    rememberFloor(this,p);
   }
 
   active(e) { return !!this.room || guarding(this.progress.step) === e.step; }
@@ -253,14 +265,24 @@ class Mission extends World {
     }
   }
 
-  // Un cuerpo averiado primero se pliega. La reconstrucción se anuncia en
-  // el punto de control y los rivales ya desactivados conservan su posición.
+  // Solo una derrota de todo el equipo reinicia el encuentro.
   knockOut(p,fall=false) {
-    Object.assign(p,{dead:true,respawnT:1.14,fall,attack:null,dashing:false,hp:0});
+    if (p.dead) return;
+    Object.assign(p,{respawnT:1.14,fall,attack:null,dashing:false,hp:0});
     this.deaths++;
     this.sound(fall ? 'splash' : 'shutdown',center(p));
     this.effect('ring',center(p),Math.min((this.level.h-1)*T,feet(p)),p.color,1,.5);
-    if (this.players.every(q => q.dead)) this.resetPending=true;
+    if (this.players.some(q=>q!==p && !q.dead)) {
+      leaveBody(this,p);
+      if (fall) this.effect('ring',center(p),feet(p)-13,p.color,1,.5);
+      return;
+    }
+    p.dead=true;
+    this.resetPending=true;
+    for (const q of this.players) {
+      q.aid=null;
+      q.respawnT=1.14;
+    }
   }
   hurt(p) { if (!p.dead) this.knockOut(p,true); }
   revive(p) {
@@ -270,7 +292,13 @@ class Mission extends World {
       this.shots.length=0;
       this.resetPending=false;
     }
-    this.spawnFighter(p);
+    const {aid,specialCd}=p;
+    this.spawnFighter(p,aid && {x:center(p),y:feet(p)});
+    if (aid) {
+      p.hp=rescueHealth;
+      p.specialCd=specialCd;
+      this.burst(center(p),feet(p)-19,halo,10);
+    }
     this.effect('revive',center(p),feet(p),halo,1,.58);
     this.sound('revive',center(p));
   }
@@ -327,11 +355,13 @@ class Mission extends World {
       // un doble salto y una esquiva desde la pasarela alta.
       const closed=this.gates.find(g => !g.open);
       if (closed && p.x+p.w>closed.x*T) { p.x=closed.x*T-p.w; p.vx=0; }
+      if (this.players.length>1) rememberFloor(this,p);
     }
     if (this.transit) return;
     if (this.room) updateSites(this,dt);
     updateShots(this,dt);
     updateThreats(this,dt);
+    if (this.players.length>1 && !this.resetPending) updateAid(this,input,dt);
     this.followMechanic(dt);
     if (!this.zone && !this.room) fly(this,dt);
     this.syncDoors(dt);

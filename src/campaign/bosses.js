@@ -1,7 +1,8 @@
 import { nudge } from '../game/physics.js';
 import { T } from '../game/tiles.js';
+import { regroup } from './aid.js';
 import { center, feet, clamp, hitPlayer } from './combat.js';
-import { arenas, moves, series, expertSeries, state, transform, attackRegions, floorY, progressOf, curve, bounceDelay } from './boss-patterns.js';
+import { arenas, moves, series, expertSeries, state, transform, attackRegions, floorY, progressOf, curve, bounceDelay, aimLunge, advanceLunge } from './boss-patterns.js';
 
 export function setupDuel(w) {
   w.boss=w.enemies.find(e=>e.kind==='boss');
@@ -36,6 +37,8 @@ function arrive(w,b) {
     w.sound(b.kind==='witness' ? 'abyss' : 'wake',b.x);
     w.message=null;
   }
+  if (b.engaged && members.length && members.length<w.players.length &&
+      w.players.every(p=>p.dead || b.inside.has(p.slot))) regroup(w,b);
   return members;
 }
 
@@ -57,16 +60,7 @@ function windup(w,b,members) {
     const side=center(p)<room.center ? 1 : -1;
     b.targetX=room.center+(b.expert ? side*3*T : 0);
   }
-  if (move==='lunge') {
-    // Apartarse hacia el lado donde haya espacio para tomar carrera.
-    // La marca de frenado queda fija desde el inicio. El jugador puede
-    // cruzarla, saltar a la pasarela o esperar el contacto para parar.
-    const x=center(p);
-    if (x-b.left<6*T) b.dir=-1;
-    else if (b.right-x<6*T) b.dir=1;
-    b.launchX=clamp(x-b.dir*7.3*T,b.left,b.right);
-    b.targetX=clamp(x+b.dir*3*T,b.left,b.right);
-  }
+  if (move==='lunge') aimLunge(b,center(p));
   if (move==='grasp') {
     const x=clamp(center(p),room.left+28,room.right-28);
     b.columns=[x];
@@ -132,15 +126,8 @@ function motion(w,b,members,dt) {
     }
   }
   if (b.move==='lunge') {
-    if (b.state==='aim') {
-      const step=curve(f,.03,.54);
-      b.x=b.fromX+(b.launchX-b.fromX)*step;
-      b.lift=Math.sin(step*Math.PI)*37;
-    } else if (b.state==='live') {
-      b.lift=0;
-      b.x=b.launchX+(b.targetX-b.launchX)*curve(f,0,.93);
-      if (b.elapsed<.39) b.trail.push({x:b.x,life:.15});
-    }
+    advanceLunge(b,f);
+    if (b.state==='live' && b.elapsed<.39) b.trail.push({x:b.x,life:.15});
   }
 }
 

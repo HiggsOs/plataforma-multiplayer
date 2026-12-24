@@ -132,6 +132,13 @@ function floorplan(c,w,width,height) {
     line(c,aqua,4,x(car.x/T),y(car.y/T),x((car.x+car.w)/T),y(car.y/T));
   }
   const points=w.exits.slice();
+  for (const d of w.devices) if (d.breaker) {
+    const color=has(w.progress,d.id) ? dim : gold;
+    place(c,x(d.x),y(d.y)-12);
+    disc(c,0,0,9,ink,color);
+    line(c,color,2,2,-6,-3,0,3,0,-2,6);
+    c.restore();
+  }
   for (const d of w.devices) if (goals.includes(d.id)) points.push(d);
   if (!w.room && !w.progress.free && step.x!=null && ready(w.progress)) points.push({x:step.x+.5,y:step.y});
   for (const d of points) {
@@ -148,8 +155,14 @@ function floorplan(c,w,width,height) {
     }
   }
   for (const p of w.players) {
-    if (p.dead) continue;
     const a=x(center(p)/T),b=y(feet(p)/T);
+    if (p.aid) {
+      disc(c,a,b,9,ink,gold);
+      line(c,gold,2,-5+a,b,5+a,b);
+      line(c,gold,2,a,b-5,a,b+5);
+      continue;
+    }
+    if (p.dead) continue;
     disc(c,a,b,6,p.color,ivory,2);
     ring(c,a,b,10,10,p.color,1.2);
   }

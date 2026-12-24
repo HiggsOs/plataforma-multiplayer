@@ -22,6 +22,14 @@ La primera persona a la que encuentran pide algo muy concreto. K-17 quiere salir
 
 Las ramas se cruzan al abrir la esclusa. Si Sisu acompaña al grupo, puede reparar a un operativo una vez por intento contra el Prototipo. La antena recupera una advertencia que se atribuye al operativo de P1. Las seis combinaciones son variantes del cierre de la demo. Los cinco desenlaces de la campaña completa quedan pendientes.
 
+## Atajos y circuitos
+
+Los centinelas de la bodega y el archivo protegen los lectores superiores. Puedes vencerlos o desconectar su blindaje explorando ambos ramales. Para el manifiesto, activa la grúa y la válvula. Para la firma de K-17, libera las raíces y enciende el tren.
+
+El rayo del mapa local indica un interruptor opcional en el canal inferior. Vence a su guardián y acciona la palanca. La de la bodega apaga las bobinas del faro y la del archivo despeja el tranvía de la torre. La partida recuerda ambos cambios.
+
+Las bobinas dibujan el alcance de la descarga antes de encenderse. Salta las ondas bajas y cruza las columnas con una esquiva o espera a que se enfríen. La embestida del Custodio de la baliza usa el mismo aviso y recorrido de ataque que el Prototipo.
+
 ## Duelos de Puerto Áureo
 
 **El Testigo** fija una garra sobre el muelle, arrastra al equipo hacia el ojo y envía ondas a la altura del objetivo. Hay que salir de la columna marcada, correr hacia los extremos durante la atracción y saltar el barrido. Al final de cada serie se abren los anclajes. Tras cortar el primero, el ojo cambia de color y combina ataques. Romper los dos repliega los brazos y deja al Testigo dormido sobre la bahía.

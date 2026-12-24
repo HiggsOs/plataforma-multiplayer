@@ -3,7 +3,8 @@ import { advanceMotion } from './motion.js';
 import { attackColors, canCast, center, feet, kits, strike, technique } from './techniques.js';
 import { hitEnemy } from './impact.js';
 import { closeField, deploy, openField, pulse } from './devices.js';
-import { evades, guarded } from './stances.js';
+import { evades, guarded, move, flankZone } from './stances.js';
+import { nearbyAlly } from './aid.js';
 
 export { center, feet, clamp, strike, attackColors } from './techniques.js';
 export { hitPlayer, hitEnemy, protectedSide } from './impact.js';
@@ -11,7 +12,7 @@ export { updateShots } from './devices.js';
 export const health=5;
 
 export function resetFighter(p) {
-  Object.assign(p, { hp:p.capacity, attack:null, combo:0, chain:0, buffer:0, parry:0,
+  Object.assign(p, { hp:p.capacity, aid:null, helping:false, refuge:null, attack:null, combo:0, chain:0, buffer:0, parry:0,
     specialCd:0, castBuffer:0, hitFirst:false, field:null, turret:null, flash:0, lastMove:null,
     parryCd:0, stun:0, riposte:0, hurtTime:0, useTime:0, stepCd:0, dashCd:0, dash:0, respite:0,
     dashReady:true, dashing:false, jumping:false, wallSliding:false, gliding:false,
@@ -135,11 +136,31 @@ function propel(p,a) {
   } else p.vx*=.56;
 }
 
+// Una parada válida tiene prioridad sobre espejos, consolas y salidas.
+// La interacción sigue disponible en la recuperación, incluso en combate.
+function incoming(w,p) {
+  const x=center(p), y=feet(p);
+  return w.shots.some(s=>{
+    if (s.owner || !s.vx) return false;
+    const time=(x-s.x)/s.vx, at=s.y+s.vy*time;
+    return time>=0 && time<=.24 && at>p.y-8 && at<y+8;
+  }) || w.enemies.some(e=>{
+    if (!e.hp || !e.sentry || !w.active(e) || Math.abs(e.y-y)>54) return false;
+    if (e.state!=='live' && !(e.state==='aim' && e.duration-e.elapsed<=.22)) return false;
+    const dx=(x-e.x)*e.dir;
+    if (e.flank) return Math.abs(dx)<flankZone(e,x-e.x).outer+10;
+    if (e.ram) return dx>=-18 && (x-e.targetX)*e.dir<move(e).reach;
+    if (e.kind==='gun') return dx>=-8 && dx<77;
+    const spec=move(e);
+    return dx>=-10 && dx<spec.reach+spec.travel;
+  });
+}
+
 function intent(w,p,held,pressed,stepping) {
   const axis=held.right ? 1 : held.left ? -1 : 0;
   const dir=axis || p.facing;
   if (p.stun || p.dash || p.useTime) return;
-  if (pressed.down && !stepping && w.use(p)) {
+  if (pressed.down && !stepping && !nearbyAlly(w,p) && !incoming(w,p) && w.use(p)) {
     p.attack=null;
     p.useTime=.29;
     p.castBuffer=p.buffer=0;
@@ -201,6 +222,11 @@ function stopAtGuard(w,p,lastX) {
 
 export function updateFighter(w,p,c,dt) {
   if (p.dead) {
+    if (p.aid) {
+      p.respawnT=Math.max(.5,p.respawnT-dt);
+      advanceMotion(p.motion,p,p.index,dt);
+      return;
+    }
     p.respawnT-=dt;
     if (p.respawnT<=0) w.revive(p);
     return;

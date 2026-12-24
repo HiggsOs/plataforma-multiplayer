@@ -16,6 +16,18 @@ export function line(c,color,width,...points) {
   for (let i=2;i<points.length;i+=2) c.lineTo(points[i],points[i+1]);
   c.stroke();
 }
+// Trazos deterministas. La descarga cambia de dibujo sin alterar la física.
+export function arc(c,length,t,amplitude) {
+  const n=Math.ceil(length/13), points=[0,0];
+  for (let i=1;i<n;i++) {
+    const h=amplitude*(.53+.47*Math.sin(i*17+Math.floor(t*27)*4));
+    points.push(length*i/n,i%2 ? h : -h);
+  }
+  points.push(length,0);
+  line(c,'#ff542b5e',10,...points);
+  line(c,'#ff8153',4,...points);
+  line(c,'#fff8d6',1.8,...points);
+}
 export function disc(c,x,y,r,color,stroke,width=1) {
   c.beginPath(); c.arc(x,y,r,0,Math.PI*2);
   if (color) { c.fillStyle=color; c.fill(); }

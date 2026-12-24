@@ -85,7 +85,9 @@ console.log('✓ seis variantes del cierre, guardados, colisiones y recuperació
   const operator=savedWorld.players[0];
   savedWorld.knockOut(operator);
   for (let i=0;i<80;i++) savedWorld.update(1/60,{ctrl:()=>({held:{},pressed:{}})});
-  assert(!operator.dead && operator.hp===operator.capacity);
+  assert(operator.dead && operator.aid,'un aliado sigue esperando ayuda junto al puente');
+  for (let i=0;i<60;i++) savedWorld.update(1/60,{ctrl:device=>({held:{down:device==='pad1'},pressed:{}})});
+  assert(!operator.dead && operator.hp===2 && operator.invuln>1);
   assert.equal(savedWorld.enemies[0].x,9.75*T);
 }
 console.log('✓ drones, carga adicional, chasis y recuperación del grupo local');

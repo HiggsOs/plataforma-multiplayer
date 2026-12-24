@@ -111,10 +111,11 @@ export function run(char,anchor,k17,record=()=>{},{pumps=k17==='reset',rail=k17=
       jump(6.2,3.9,7.4); go(10); site('roots');
       go(16);
     } else {
-      go(10.8); jump(14);
+      go(10.8); jump(14,18);
     }
     go(18.5); jump(22); go(25.3); jump(28.5);
-    if (!garden) { go(30); site('crane'); }
+    if (garden) { go(29.3); jump(34.3); }
+    else { go(30); site('crane'); }
     go(36.6); go(38); jump(41.3,44.5); go(46);
     if (!garden || !pumps) site(garden ? 'tree' : 'seed');
     go(53.3);
@@ -124,7 +125,7 @@ export function run(char,anchor,k17,record=()=>{},{pumps=k17==='reset',rail=k17=
   function dockyard() {
     if (pumps) {
       go(31.5); site('inlet');
-      go(54.5); jump(51.4); go(48); jump(44.5); go(32.5);
+      go(54.5); jump(51.4); go(48); jump(44.5); go(42.6); jump(37.8); go(32.5);
       drop(); go(29); drop(); go(24); site('drain');
       go(18); jump(15,11); go(6); go(3); site('bilge');
       go(63.8); jump(60.5); go(56.6); jump(53.5); go(52.5); jump(49.1);
@@ -134,14 +135,16 @@ export function run(char,anchor,k17,record=()=>{},{pumps=k17==='reset',rail=k17=
       go(14); jump(17,20); go(21.5); jump(24);
       go(26.9); jump(30,33);
     }
-    go(34); site('manifest');
+    fight('hold2'); go(34); site('manifest');
     go(34.1); drop(); go(36); drop(); site('freight');
   }
   function lighthouse() {
     go(67.4); go(66.5); site('pier');
-    go(5.5); jump(8.5,11.7); go(20);
-    site('west'); site('west');
-    jump(23.3,26.4,29.5); go(35); go(37); go(40); site('east');
+    go(5.5); jump(8.5,11.7,16); go(18.4);
+    if (feet(p)<12*32) drop();
+    fight('light2'); go(20);
+    for (let i=0;i<2 && !w.progress.marks.includes('west');i++) site('west');
+    jump(23.3,26.4,29.5); go(31); jump(37); go(40); site('east');
     jump(36.8,33.5,30); site('lens');
     go(34.5); go(37); jump(40.3); go(43.4); go(48.5);
     jump(51.8); go(57); site('gallery'); drop();
@@ -153,13 +156,13 @@ export function run(char,anchor,k17,record=()=>{},{pumps=k17==='reset',rail=k17=
       site('metro'); go(58.6); jump(55); site('power');
       go(52.2); jump(48.8); go(45); site('ticket');
       go(41); while (center(p)>16.1*32) tick();
-      go(9); go(3); site('express');
+      go(13.9); jump(9.5); go(3); site('express');
       go(58); jump(55.2,52); go(44); site('padR');
-      go(41.5); jump(38); go(34.8); jump(31.7); go(21); jump(24.2);
+      go(41.5); jump(38); go(34.8); jump(31.7); fight('archive1'); go(21); jump(24.2);
     } else {
       go(4.5); site('grove'); plaza(true);
       go(6); jump(9.4); go(12.6); jump(15.5); go(21); site('padL');
-      jump(24.2); go(36); go(38.7); jump(42.2); go(44);
+      jump(24.2); fight('archive1'); go(36); go(38.7); jump(42.2); go(44);
       go(41.5); jump(38); go(34.8); jump(31.7);
     }
     go(29); site('print');
@@ -174,12 +177,23 @@ export function run(char,anchor,k17,record=()=>{},{pumps=k17==='reset',rail=k17=
       jump(20.6); go(16); go(13); jump(9.7); go(5); drop(); site('sonar'); jump(5,5,6);
     } else {
       go(58); jump(61,62); go(60.3); jump(57);
-      go(53); go(50.6); jump(45.2); go(42); jump(39);
+      go(53); go(50.6); jump(45.2); go(42); jump(39); fight('tower3');
       go(35); go(32.4); go(30); jump(26); jump(23); go(22);
       go(18); go(16.5); jump(13); go(12); site('scope');
     }
     go(7);
-    while (center(p)<49.9*32) tick();
+    // Saltos cortos para volver a pisar el tranvía sin perderlo.
+    const car=w.platforms[0];
+    for (const [x,duration] of [[13.5,5],[33.5,14]]) {
+      while (center(p)<x*32) tick();
+      let n=0;
+      do {
+        const dx=car.x+car.w/2-center(p);
+        tick({...steer(dx+14),jump:n++<duration});
+      } while(!p.onGround);
+      if (feet(p)<4*32) drop();
+    }
+    while (center(p)<48.5*32) tick();
     go(54); jump(57); go(61); drop(); site('returnLine');
   }
 
