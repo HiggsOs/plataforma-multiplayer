@@ -10,8 +10,8 @@ export const arenas = {
 // Una parada perfecta de la embestida rompe la serie antes de tiempo.
 export const series = {
   witness: [
-    [['grasp'], ['pull'], ['sweep']],
-    [['sweep','grasp'], ['pull','sweep'], ['grasp','pull']],
+    [['grasp','pull'], ['sweep','grasp'], ['pull','sweep']],
+    [['sweep','grasp','pull'], ['pull','sweep'], ['grasp','sweep']],
   ],
   boss: [
     [['beam'], ['lunge'], ['slam']],
@@ -52,6 +52,36 @@ export const bounceDelay = .23;
 export function curve(t,start=0,end=1) {
   const u=unit((t-start)/(end-start));
   return u*u*(3-2*u);
+}
+
+// El custodio de la baliza enseña la misma carrera que el Prototipo.
+// Tanto el arranque como el punto de frenado quedan fijados desde el aviso.
+export function aimLunge(e,x) {
+  if (x-e.left<6*T) e.dir=-1;
+  else if (e.right-x<6*T) e.dir=1;
+  const limit=v=>Math.max(e.left,Math.min(e.right,v));
+  e.fromX=e.x;
+  e.launchX=limit(x-e.dir*7.3*T);
+  e.targetX=limit(x+e.dir*3*T);
+}
+
+export function advanceLunge(e,f) {
+  if (e.state==='aim') {
+    const step=curve(f,.03,.54);
+    e.x=e.fromX+(e.launchX-e.fromX)*step;
+    e.lift=Math.sin(step*Math.PI)*37;
+  } else if (e.state==='live') {
+    e.lift=0;
+    e.x=e.launchX+(e.targetX-e.launchX)*curve(f,0,.93);
+  }
+}
+
+export function lungeZone(e,left=-Infinity,right=Infinity) {
+  const active=e.state==='live';
+  const front=(active ? e.x : e.targetX)+e.dir*55;
+  const back=(active ? e.x : e.launchX)-e.dir*18;
+  return {x0:Math.max(left,Math.min(front,back)),x1:Math.min(right,Math.max(front,back)),
+    y0:floorY-65,y1:floorY,active,amount:progressOf(e)};
 }
 
 export function state(b,name,duration) {
@@ -108,10 +138,7 @@ export function attackRegions(b) {
     case 'beam':
       // El haz nace entre las mordazas del cañón. Cruzar a la espalda funciona.
       return [rect(b.dir<0 ? left : b.x-5,b.dir<0 ? b.x+5 : right,b.targetY-9,b.targetY+9)];
-    case 'lunge': {
-      const front=(aim ? b.targetX : b.x)+b.dir*55, back=(aim ? b.launchX : b.x)-b.dir*18;
-      return [rect(Math.max(left,Math.min(front,back)),Math.min(right,Math.max(front,back)),y-65,y)];
-    }
+    case 'lunge': return [lungeZone(b,left,right)];
     case 'slam': {
       const impact=rect(b.targetX-69,b.targetX+69,y-165,y);
       if (aim) return [impact];

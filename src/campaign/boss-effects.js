@@ -204,7 +204,7 @@ function field(c,z,t,pull) {
   }
 }
 
-function runway(c,b,z) {
+export function runway(c,b,z) {
   const dir=b.dir, distance=z.x1-z.x0, f=z.amount;
   const back=dir>0 ? z.x0 : z.x1;
   place(c,back,dock,0,dir,1);

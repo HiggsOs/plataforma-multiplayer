@@ -1,7 +1,11 @@
-import { ink, glowBlue, shape, line, disc, ring, box, glow, place, ease } from './paint.js';
+import { ink, glowBlue, shape, line, disc, ring, box, glow, place, ease, arc } from './paint.js';
 import { drawBlow, drawBolt, drawTechEffect, casting } from './technique-art.js';
-import { phaseTime, barrel, danger, lockTime, move, span, reach, open, range } from './stances.js';
+import { phaseTime, barrel, danger, lockTime, move, span, reach, open, range, flankZone } from './stances.js';
 import { center, feet, attackColors } from './combat.js';
+import { rescueTime } from './aid.js';
+import { coilZones } from './coils.js';
+import { lungeZone } from './boss-patterns.js';
+import { runway } from './boss-effects.js';
 
 const hot='#ff6049', warm='#ffaf62', white='#fff4c2';
 function marker(c,x,y,f) {
@@ -89,6 +93,46 @@ function sweep(c,e,f) {
   c.restore();
 }
 
+function crossfire(c,e,f,live) {
+  for (const side of [-1,1]) {
+    const {inner,outer,height}=flankZone(e,side);
+    place(c,e.x,e.y,0,side,1);
+    if (!live) {
+      warning(c,4,-4,outer,-4,9,f,false);
+      const tip=outer-9;
+      for (const d of [0,10]) line(c,warm,1.6,tip-d-4,-16,tip-d,-12,tip-d-4,-8);
+      line(c,f>.8 ? white : warm,1.3,outer-7,-height,outer,-height,outer,-3);
+      glow(c,outer*f,-5,14,warm,.64);
+    } else if (e.kind==='watch') {
+      const start=-1.75+f*.62;
+      for (let i=0;i<2;i++) {
+        const r=outer-i*12, h=height-i*8;
+        ring(c,0,-1,r,h,hot+'75',10,0,start,0);
+        ring(c,0,-1,r,h,hot,5,0,start,0);
+        ring(c,0,-1,r,h,white,2.2,0,start+.16,0);
+      }
+      warning(c,5,-4,outer,-4,5,1,true);
+    } else if (e.kind==='gun') {
+      box(c,0,-height,outer,height,'#fc733d30');
+      for (const y of [-10,10]) {
+        place(c,0,y-height*.5);
+        arc(c,outer,e.elapsed+side*y,10);
+        c.restore();
+      }
+      ring(c,outer,-height*.5,5,height*.5,white,1.5);
+    } else {
+      glow(c,outer-14,-9,33,hot,.8);
+      for (let i=0;i<3;i++) {
+        const x=outer-i*11, h=height-i*7;
+        line(c,hot,6,x-9,-4,x-3,-h,x,-3);
+        line(c,white,2,x-9,-4,x-3,-h,x,-3);
+      }
+      warning(c,inner,-3,outer,-3,6,1,true);
+    }
+    c.restore();
+  }
+}
+
 export function drawDanger(c,w) {
   for (const e of w.enemies) {
     if (!e.sentry || !e.hp) continue;
@@ -102,7 +146,9 @@ export function drawDanger(c,w) {
       }
       c.restore();
     } else if (danger(e)) {
-      if (e.kind==='gun') {
+      if (e.ram) runway(c,e,lungeZone(e));
+      else if (e.flank) crossfire(c,e,f,live);
+      else if (e.kind==='gun') {
         if (!live || e.retort && e.burst===1) trace(c,e,live ? 1 : f);
       } else if (live) sweep(c,e,f);
       else lane(c,e,f);
@@ -123,7 +169,7 @@ export function drawSignals(c,w) {
       marker(c,0,0,f);
       if (e.retort) {
         for (const s of [-1,1]) {
-          place(c,s*(10+7*(1-f)),-(1-f)*6,0,s,1);
+          place(c,s*(10+7*(1-f)+(e.flank ? 7*f : 0)),-(1-f)*6,0,e.flank ? -s : s,1);
           line(c,ink,4,5,-4,1,0,5,4);
           line(c,white,2,5,-4,1,0,5,4);
           c.restore();
@@ -136,7 +182,7 @@ export function drawSignals(c,w) {
       line(c,glowBlue,1.45,x-half,y-6,x+half,y-6);
     }
     if (e.block>0) {
-      place(c,x,e.y-e.h*.5-(e.lift || 0),0,e.dir,1);
+      place(c,x,e.y-e.h*.5-(e.lift || 0),0,e.blockSide || e.dir,1);
       c.globalAlpha*=e.block/.19;
       const r=(e.kind==='shield' ? 42 : 32)+4*(1-e.block/.19);
       line(c,warm,4,r-7,-19,r,-13,r,13,r-7,19);
@@ -146,7 +192,66 @@ export function drawSignals(c,w) {
   }
 }
 
+function drawCoil(c,v,t) {
+  const live=v.state==='live', aim=v.state==='aim', off=v.state==='off';
+  const f=Math.min(1,v.elapsed/v.duration);
+  const light=live ? white : aim ? warm : off ? '#445b60' : glowBlue;
+  const charge=live ? 1 : aim ? ease(f) : 0;
+  place(c,v.x,v.y);
+  // Aisladores de cerámica y cobre. Las bobinas apagadas quedan en su sitio.
+  box(c,-17,-5,34,8,ink,3,'#a26942',1);
+  for (const side of [-1,1]) {
+    place(c,side*10,-3,0,side,1);
+    const h=5+6*charge;
+    box(c,-3,-h,6,h,'#894432',1,ink);
+    for (let i=0;i<3;i++) box(c,-5,-h+i*h/3,10,2,i===0 ? '#ffcc88' : '#b27750',1,ink,.8);
+    disc(c,0,-h-2,2.7,light,ink);
+    if (v.wave) line(c,light,1.5,8,-6,12,-3,8,0);
+    c.restore();
+  }
+  disc(c,0,-4,4,light,ink,1.6);
+  if (!off) glow(c,0,-6,16+charge*19,aim || live ? hot : light,.22+.42*charge);
+  if (aim || live) {
+    for (const {left,right,height} of coilZones(v)) {
+      const width=right-left, x=(left+right)*.5;
+      if (aim) {
+        box(c,left,-height,width,height,'#ff78342e',3);
+        c.save();
+        c.setLineDash(f<.75 ? [5,5] : []);
+        line(c,f>.85 ? white : warm,1.5,left,-3,left,-height,right,-height,right,-3);
+        c.restore();
+        if (v.wave) {
+          const k=Math.sign(x);
+          warning(c,0,-4,k>0 ? right : left,-4,7,f,false);
+          for (const i of [0,1]) {
+            const tip=k*(25+i*12+35*f);
+            line(c,white,1.6,tip,-20,tip+k*6,-15,tip,-10);
+          }
+        } else line(c,white,1.6,left+3,-height*f,right-3,-height*f);
+      } else {
+        box(c,left,-height,width,height,'#ff653763',4);
+        place(c,x,-1,-Math.PI/2);
+        arc(c,height,t+x,Math.min(12,width*.49));
+        c.restore();
+        if (v.wave) {
+          glow(c,x,-9,25,warm,.76);
+          line(c,white,2,left,-3,right,-3);
+        } else {
+          ring(c,0,-height,14,4,white,1.2);
+          for (let i=0;i<3;i++) {
+            const h=((i*.33+t*4)%1)*height;
+            ring(c,0,-h,13,3,'#ffe4beaa',1.3);
+          }
+        }
+      }
+    }
+    if (aim) marker(c,0,v.wave ? -39 : -89,f);
+  }
+  c.restore();
+}
+
 export function drawVents(c,w) {
+  for (const v of w.coils) drawCoil(c,v,w.t);
   for (const v of w.vents) {
     const left=v.off ? Infinity : v.period-v.clock;
     const live=left<.68;
@@ -169,6 +274,32 @@ export function drawVents(c,w) {
     }
     c.restore();
   }
+}
+
+// El enlace se dibuja sobre los operativos. Al interrumpirse, el aro vuelve
+// a quedar vacío y el pulso del núcleo sigue visible sobre el chasis.
+export function drawAid(c,p,t) {
+  const {helper,elapsed}=p.aid, f=elapsed/rescueTime;
+  const x=center(p), y=feet(p)-18;
+  const color=helper ? glowBlue : warm;
+  const pulse=.5+.5*Math.sin(5*t);
+  glow(c,x,y,27,color,.3+.3*pulse);
+  if (helper) {
+    const hx=center(helper)+helper.facing*13, hy=feet(helper)-helper.h*.52;
+    line(c,ink,4,hx,hy,x,y);
+    line(c,glowBlue,1.7,hx,hy,x,y);
+    for (let i=0;i<3;i++) {
+      const k=(t*1.6+i/3)%1;
+      disc(c,hx+(x-hx)*k,hy+(y-hy)*k,1.8,white);
+    }
+  }
+  place(c,x,y-23);
+  disc(c,0,0,9,ink,color,1.2);
+  if (helper) ring(c,0,0,11,11,glowBlue,2.6,0,-Math.PI/2,Math.PI*(2*f-.5));
+  else ring(c,0,0,10+3*pulse,10+3*pulse,'#ffbd724e',1.8);
+  line(c,color,2.6,-4,0,4,0);
+  line(c,color,2.6,0,-4,0,4);
+  c.restore();
 }
 
 export function drawFighterAura(c,p,t) {

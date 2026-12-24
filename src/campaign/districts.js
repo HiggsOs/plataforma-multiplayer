@@ -15,12 +15,14 @@ const receiver = [
   [12,3,5],[24,3,9],[48,3,5],
 ];
 
-// puestos [tipo, posición, piso, límite izquierdo, derecho]. La patrulla
-// del nivel de carga se puede evitar por las cerchas o por el agua.
+// Puestos [tipo, posición, piso, límite izquierdo, derecho]. Su índice se
+// guarda en la partida. Las bobinas se alimentan de los motores de la sala.
+// Los dos accesos de cada época permiten cortar la energía de su guardián.
 export const districts = {
   market: {
     name:'Mercado de faroles', zone:0, width:62, floors:plaza,
     posts:[['watch',18,15,14,22],['gun',41,15,36,45]],
+    coils:[{x:16.5,y:9,off:'crane'}],
     vents:[[31,15,3.2]],
     devices:[['bell',2.5,6],['crane',30,6],['seed',46,6]],
     tram:['crane',33,47,6],
@@ -34,6 +36,7 @@ export const districts = {
       [9,6,7],[22,6,7],[37,6,8],[50,6,4],
     ],
     posts:[['shield',36,15,30,41]],
+    coils:[{x:39.5,y:6,off:'drain'}],
     vents:[[43,15,3.3],[31,15,3.1],[19,15,2.7],[13,12,3.2]],
     devices:[['drain',24,15],['whale',11,6]],
   },
@@ -46,9 +49,11 @@ export const districts = {
       [0,6,7],[17,6,5],[28,6,5],[35,6,6],[47,6,5],[57,6,5],
       [21,3,5],[31,3,7],[52,3,6],
     ],
-    posts:[['shield',24,15,21,29],['watch',55,15,52,59]],
+    posts:[['shield',24,15,21,29],['watch',55,15,52,59],['watch',34.5,3,31.7,37.3]],
+    lock:{device:'manifest',post:2,keys:['crane','drain'],hint:'La grúa y la válvula cortan la corriente.'},
     vents:[[33,12,3.2],[45,15,3]],
-    devices:[['manifest',34,3],['arcade',55,3]],
+    breaker:{device:'lightFuse',post:0},
+    devices:[['manifest',34,3],['arcade',55,3],['lightFuse',24.5,15]],
   },
   light: {
     name:'Faro de los gemelos', zone:0, width:60,
@@ -59,7 +64,8 @@ export const districts = {
       [5,6,6],[16,6,6],[25,6,5],[31,6,5],[38,6,6],[49,6,6],
       [0,3,6],[27,3,6],[55,3,5],
     ],
-    posts:[['gun',30,15,26,34],['watch',49,15,44,53]],
+    posts:[['gun',30,15,26,34],['watch',49,15,44,53],['watch',20.8,12,16.7,22.3]],
+    circuit:'lightFuse', coils:[{x:14.2,y:9,wave:true,off:'west'},{x:35.5,y:6,off:'focus'}],
     vents:[[9,15,3.1],[42,15,2.7]],
     devices:[['west',20,12],['east',40,12],['lens',30,3],['twin',57,3]],
   },
@@ -67,6 +73,7 @@ export const districts = {
     name:'Jardín del óxido', zone:1, width:62,
     floors:[...plaza,[6,3,7],[34,9,5],[55,6,6]],
     posts:[['gun',22,15,16,23],['shield',39,15,34,45]],
+    coils:[{x:24.5,y:9,off:'seed'},{x:32,y:6,wave:true,off:'print'}],
     vents:[[12,15,3.45],[32,15,2.7]],
     devices:[['roots',10,3],['tree',46,6]],
     canopy:[[35,6,8],[49,6,6]],
@@ -81,15 +88,18 @@ export const districts = {
       [1,3,6],[43,3,6],
     ],
     posts:[['watch',23,15,19,27],['shield',41,15,35,46]],
+    coils:[{x:10.5,y:6,wave:true,on:'power',off:'print'}],
     vents:[[33,15,3],[49,15,3.3]],
     devices:[['power',55,6],['ticket',45,3]],
     tram:['power',13,41,6],
   },
   archive: {
     name:'Archivo de firmas', zone:1, width:66, floors:receiver,
-    posts:[['gun',32,15,27,37]],
+    posts:[['gun',32,15,27,37],['shield',28.5,3,24.8,32.2]],
+    lock:{device:'print',post:1,keys:['roots','power'],hint:'Libera las raíces y conecta la vía para apagarlo.'},
     vents:[[9,12,3.25],[55,12,3.25]],
-    devices:[['padL',21,6],['padR',44,6],['print',29,3]],
+    breaker:{device:'towerFuse',post:0},
+    devices:[['padL',21,6],['padR',44,6],['print',29,3],['towerFuse',32.5,15]],
   },
   tower: {
     name:'Torre de señales', zone:1, width:66,
@@ -100,7 +110,8 @@ export const districts = {
       [4,6,6],[14,6,6],[23,6,5],[32,6,6],[40,6,6],[50,6,6],[60,6,6],
       [9,3,7],[19,3,7],[36,3,6],[55,3,6],
     ],
-    posts:[['watch',20,15,18,26],['shield',41,15,36,46],['gun',48,9,46,50]],
+    posts:[['watch',20,15,18,26],['shield',41,15,36,46],['gun',48,9,46,50],['watch',40,3,36.7,41.3]],
+    circuit:'towerFuse', coils:[{x:16,y:6,wave:true,on:'signal'},{x:35,y:6,on:'signal'}],
     vents:[[15,12,3],[34,15,3.15],[54,12,2.9]],
     devices:[['sonar',5,15],['scope',12,3],['buoyA',24,12],['buoyB',48,15],
       ['starA',22,3],['starB',39,3]],
@@ -150,7 +161,7 @@ export const finds = {
 };
 export const marks = new Set([...Object.keys(districts),...Object.keys(finds),
   'crane','drain','manifest','west','east','focus','roots','power','paired','print',
-  'buoyA','buoyB','starA','starB','signal']);
+  'buoyA','buoyB','starA','starB','signal','lightFuse','towerFuse']);
 
 export function endOf(key) {
   if (typeof key!=='string') return;

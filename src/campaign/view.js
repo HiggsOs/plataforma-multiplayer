@@ -3,7 +3,7 @@ import { drawEnemy } from './machines.js';
 import { drawWitness } from './witness.js';
 import { duelBackdrop, duelLens } from './arena.js';
 import { drawBossDanger } from './boss-effects.js';
-import { drawDanger, drawSignals, drawTrails, drawEffects, drawFighterAura, drawVents } from './effects.js';
+import { drawDanger, drawSignals, drawTrails, drawEffects, drawFighterAura, drawVents, drawAid } from './effects.js';
 import { backdrop, horizon, silhouettes, atmosphere } from './backdrop.js';
 import { deck, foreground } from './deck.js';
 import { props, carried } from './props.js';
@@ -18,7 +18,8 @@ export function drawMission(ctx,view,world,scenery,hud) {
   const cam=world.camera;
   if (cam.vw!==view.w || cam.vh!==view.h || cam.inset!==view.inset) {
     Object.assign(cam,{vw:view.w,vh:view.h,inset:view.inset});
-    cam.follow(world.players,world.level,0,true);
+    const alive=world.players.filter(p=>!p.dead);
+    cam.follow(alive.length ? alive : world.players,world.level,0,true);
   }
   ctx.save();
   ctx.lineCap='round';
@@ -60,6 +61,7 @@ export function drawMission(ctx,view,world,scenery,hud) {
     drawFighterAura(ctx,p,world.fxTime);
   }
   carried(ctx,world);
+  for (const p of world.players) if (p.aid) drawAid(ctx,p,world.fxTime);
   drawEffects(ctx,world);
   drawSignals(ctx,world);
   foreground(ctx,world);

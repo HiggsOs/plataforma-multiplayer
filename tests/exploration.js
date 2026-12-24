@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { T } from '../src/game/tiles.js';
 import { createMission,readProgress,saveKey,revisit,remember,encounter } from '../src/campaign/story.js';
 import { districts,passages,marks,finds,has,ready,endOf } from '../src/campaign/districts.js';
-import { nearbySite,waypoints } from '../src/campaign/explore.js';
+import { nearbySite,waypoints,guardian } from '../src/campaign/explore.js';
 import { center,feet } from '../src/campaign/techniques.js';
 
 const team=[0,1,2,3].map(char=>({device:'pad'+char,char}));
@@ -87,6 +87,11 @@ console.log('✓ '+2*passages.length+' llegadas y regresos con cuatro operativos
   assert.equal(w.room,'market');
   interact(w,'crane'); interact(w,'hoist');
   assert.equal(w.room,'hold');
+  interact(w,'manifest');
+  assert(!has(w.progress,'manifest'));
+  const gate=guardian(w,w.devices[0]);
+  assert(gate.hp && gate.kind==='watch');
+  gate.hp=0; w.disable(gate);
   interact(w,'manifest'); interact(w,'roof');
   assert.equal(w.room,'light');
   interact(w,'lens');
@@ -142,6 +147,11 @@ console.log('✓ accesos cerrados, ruta anticipada por el techo, guardados previ
   arrive(w,0,w.devices[0]); tick(w,2);
   assert(has(w.progress,'paired'));
   interact(w,'print');
+  assert(!has(w.progress,'print'));
+  const gate=guardian(w,w.devices[2]);
+  assert(gate.hp && gate.kind==='shield');
+  gate.hp=0; w.disable(gate);
+  interact(w,'print');
   assert(has(w.progress,'print'));
   interact(w,'aerial');
   arrive(w,0,w.devices.find(d=>d.id==='starA'));tick(w);
@@ -174,6 +184,8 @@ console.log('✓ accesos cerrados, ruta anticipada por el techo, guardados previ
   interact(past,'arcade');
   tick(past,59);interact(past,'arcade');tick(past,33);
   assert.equal(past.progress.record,1);
+  const guard=guardian(past,past.devices[0]);
+  guard.hp=0; past.disable(guard);
   interact(past,'manifest');interact(past,'roof');interact(past,'twin');
   const saved=load(remember(ending,past.progress));
   assert.equal(saved.visits[0],'roof1');

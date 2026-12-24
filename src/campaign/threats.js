@@ -4,6 +4,7 @@ import { posts, vents, later } from './route.js';
 import { hitPlayer, center, feet, clamp } from './combat.js';
 import { sentinels } from './stances.js';
 import { patrol, walk } from './patrol.js';
+import { updateCoils } from './coils.js';
 
 export { phaseTime, danger, barrel } from './stances.js';
 
@@ -17,7 +18,7 @@ const types = {
   boss:   [84,123,354],
 };
 
-export function machine([kind,step,x,y,left,right],id,extra,save) {
+export function machine([kind,step,x,y,left,right,opener],id,extra,save) {
   const [width,h,max]=types[kind];
   const fallen=save.fallen?.[id];
   const down=later(save.step,step) || fallen!=null;
@@ -25,7 +26,7 @@ export function machine([kind,step,x,y,left,right],id,extra,save) {
   return {id,kind,step,home:x*T,x:(fallen ?? x)*T,y:y*T,w:width,h,left:left*T,right:right*T,
     dir:-1,max:hp,hp:down ? 0 : hp,state:down ? 'down':'idle',elapsed:down ? 2 : 0,duration:1,
     walk:0,stride:0,hurt:0,block:0,push:0,turn:0,pattern:0,phase:1,targetX:0,targetY:0,
-    sentry:!!sentinels[kind],series:0,kick:0};
+    sentry:!!sentinels[kind],opener,series:0,kick:0};
 }
 
 export function createThreats(w,save) {
@@ -70,5 +71,6 @@ export function updateThreats(w,dt) {
     } else if (e.sentry) patrol(w,e,dt);
   }
   environment(w,dt);
+  updateCoils(w,dt);
   updateDuel(w,dt);
 }

@@ -46,6 +46,12 @@ La línea bajo la salud marca la recarga de la especial. Los tres rombos cuentan
 - **Vórtice** atrae a los enemigos cercanos y puede detonar el campo al caer.
 - La recarga dura 3,5 s.
 
+## Centinelas y rescates
+
+La Garra, el Tirador y el Custodio reconocen una esquiva prematura a su espalda o dos estelas seguidas, incluso de compañeros distintos. Las flechas hacia fuera anuncian un ataque por ambos lados. Salta las pinzas, la descarga o la onda rasante. También puedes parar al contacto. Si la máquina falla, el núcleo queda abierto. Para cruzar una carga normal, espera a que se cierre el círculo.
+
+En cooperativo local, acércate a la cruz de un compañero caído. Mantén abajo durante un segundo sin moverte, atacar ni recibir daño. El aro mide el progreso. El compañero vuelve con dos cargas y una protección breve. Si cae al agua, llega al último apoyo firme. Puedes localizarlo en el mapa de la zona.
+
 ## Dos duelos para practicar
 
 El Testigo solo expone los anclajes al terminar una serie. Con Kaiku puedes mantener distancia y con Tsugu puedes dejar la torreta cerca del anclaje mientras esquivas.

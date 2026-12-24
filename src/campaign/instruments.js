@@ -5,7 +5,8 @@ import { memoryItem } from './memories.js';
 import { dial, burstRing } from './arena.js';
 import { plants } from './deck.js';
 import { has } from './districts.js';
-import { mirrorStep, path, waypoints } from './explore.js';
+import { mirrorStep, path, waypoints, guardian } from './explore.js';
+import { danger } from './stances.js';
 import { ink, steel, brass, glowBlue, shape, line, disc, ring, box, glow, cable, beam, place, ease } from './paint.js';
 
 const black='#04111c', bone='#fcf3cd', aqua=glowBlue, gold='#ffcb75', rust='#a34734', lilac='#cdb2ff';
@@ -347,6 +348,41 @@ function transmitter(c,w,d) {
   c.restore();
 }
 
+function breaker(c,w,d,on) {
+  const f=on ? ease(Math.min(1,age(w,d.id)*3)) : 0;
+  const color=on ? aqua : gold;
+  box(c,-16,-8,32,10,steel,3,ink,2);
+  box(c,-10,-42,20,36,brass,3,ink,2);
+  box(c,-13,-45,26,26,black,5,ink,1.7);
+  shape(c,'M1 -42L-7 -30H-1L-4 -22L7 -35H1L5 -42Z',color,null);
+  for (const side of [-1,1]) {
+    box(c,side*11-2,-36,4,12,color,2);
+    disc(c,side*8,-13,1.5,bone);
+  }
+  place(c,0,-13,-1.08+2.16*f);
+  line(c,ink,7,0,0,0,-22);
+  line(c,bone,3.3,0,0,0,-22);
+  box(c,-6,-27,12,8,on ? aqua : rust,3,ink,1.8);
+  c.restore();
+  disc(c,0,-13,5,brass,ink,2);
+  glow(c,0,-33,24,color,on ? .17 : .28+.12*Math.sin(4*w.fxTime));
+}
+
+function interlock(c,w,d,e) {
+  const dx=e.x-d.x*T;
+  const t=w.fxTime, pulse=(t*1.6)%1;
+  line(c,black,4,0,-5,dx,-5);
+  line(c,rust,2,0,-5,dx,-5);
+  disc(c,dx*(1-pulse),-5,2,gold);
+  if (danger(e) && Math.abs(dx)<46) return;
+  place(c,0,-66);
+  disc(c,0,0,13,ink,'#ffa865',1.6);
+  ring(c,0,-2,4,5,bone,1.7,0,Math.PI,tau);
+  box(c,-6,-2,12,9,'#ff9954',2);
+  line(c,ink,2,0,1,0,4);
+  c.restore();
+}
+
 export function instruments(c,w) {
   if (w.training || w.spar) return;
   const {x0,x1}=w.camera.worldRect(), goals=waypoints(w);
@@ -361,6 +397,7 @@ export function instruments(c,w) {
     place(c,d.x*T,d.y*T);
     switch (d.id) {
       case 'crane': case 'power': case 'roots': case 'drain': motor(c,w,d,on); break;
+      case 'lightFuse': case 'towerFuse': breaker(c,w,d,on); break;
       case 'scope': case 'sonar': case 'manifest': case 'print': case 'twin': case 'whale':
         receptor(c,w,d,on || path(w.progress)[2]===d.id && has(w.progress,'signal')); break;
       case 'padL': case 'padR': plate(c,w,d); break;
@@ -368,6 +405,8 @@ export function instruments(c,w) {
       case 'east': case 'west': case 'lens': break; // Óptica común
       default: memoryItem(c,w,d,age(w,d.id));
     }
+    const e=guardian(w,d);
+    if (e) interlock(c,w,d,e);
     c.restore();
   }
   if (w.room && w.progress.k17==='sisu') {

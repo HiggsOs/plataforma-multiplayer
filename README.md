@@ -34,6 +34,7 @@ En [Práctica](http://localhost:8000/#practica) puedes probar las cuatro técnic
 | Especial | Q | M o 3 numérico | Y | ◆ |
 | Esquivar | Shift izquierdo | Shift derecho | X | » |
 | Parar o usar | S | ↓ | ↓ | ◇ |
+| Reanimar junto al compañero | Mantén S | Mantén ↓ | Mantén ↓ | Mantén ◇ |
 
 Mantén el ataque para encadenar tres golpes o pulsa de nuevo al conectar para acelerar los dos primeros. Pulsa abajo justo antes del impacto para interrumpir una embestida o devolver un disparo. En el aire, abajo y ataque permiten rebotar sobre el rival. Cerca de un dispositivo, el mismo botón de abajo lo activa. La pausa muestra los controles de cada integrante y la mezcla de música y efectos.
 
@@ -45,6 +46,8 @@ Mantén el ataque para encadenar tres golpes o pulsa de nuevo al conectar para a
 | Limen | Q → E → E → E | El campo atrae enemigos y el tercer golpe lo hace implosionar. |
 
 Consulta la [guía de técnicas](docs/combate-still-five.md) para los picados, las ventanas de enlace y el juego en equipo.
+
+En cooperativo local, mantén el botón de parar durante un segundo junto al compañero caído. El enlace se corta si te mueves, atacas o recibes daño. El compañero recupera dos cargas de salud. Si cae todo el equipo, la campaña vuelve al punto de control.
 
 Contra los jefes, el rombo turquesa señala el momento de atacar. La línea bajo la barra indica cuánto dura la apertura. Los dos segmentos de la barra del Testigo corresponden a los anclajes de la izquierda y la derecha. Las dos marcas del Prototipo indican dónde se desprenden las placas.
 

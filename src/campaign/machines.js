@@ -108,9 +108,13 @@ function garra(c,e,a) {
   talon(c,x,y,1,a);
   // La garra pequeña fija la defensa. La grande se recoge por encima
   // del visor y se abre en el punto más alto de la embestida.
-  const high=brace*9+strike*6;
-  piston(c,x+2,y+4,x+19,y-4-high,6,shell);
-  pincer(c,x+17,y-5-high,-.66*brace-.25+fold*.53,.3+strike*.23,light,false);
+  const spread=e.flank && (a.aim || live);
+  const high=spread ? wind*15-9*strike : brace*9+strike*6;
+  const arm=spread ? -18-strike*16 : 17;
+  piston(c,x+2,y+4,x+arm,y-4-high,6,shell);
+  place(c,x+arm,y-5-high,0,spread ? -1 : 1,1);
+  pincer(c,0,0,spread ? -.75*wind+.32*strike : -.66*brace-.25+fold*.53,.3+strike*.23,light,false);
+  c.restore();
   place(c,x,y,.31*strike+.32*vent-.19*wind-hit*.21+fold*.49);
   place(c,-10,-4,-.25*wind+.26*dodge-.14*breathe);
   shape(c,'M4 -7L-13 -16L-25 -16L-17 -11L-6 1L-20 -5L-14 3L-1 9Z',rust);
@@ -189,7 +193,7 @@ function tirador(c,e,a) {
   line(c,bone,1,-14,-15,-11,-18,-5,-20,4,-17);
   // Mira periscópica independiente del afuste.
   const {ux,uy}=barrel(e);
-  const angle=a.aim || live ? Math.atan2(uy,Math.abs(ux)) : .12*vent-.07*dodge;
+  const angle=(a.aim || live) ? (e.flank ? -.98*wind+.39*a.strike : Math.atan2(uy,Math.abs(ux))) : .12*vent-.07*dodge;
   place(c,3,-17+fold*5+kick*2,angle*.5+.22*vent);
   shape(c,'M-8 -2L-11 -12L-7 -12L-3 -4Z',steel);
   line(c,brass,.9,-9,-11,-6,-5);
@@ -315,9 +319,10 @@ function custodio(c,e,a) {
   for (let j=0;j<3;j++) line(c,dark,1.7,-25,-4+j*3,-19,-5+j*3);
   c.restore();
   tread(c,x,y,-1,a);
-  const thrust=strike*(e.retort ? 29 : 8);
+  const thrust=strike*(e.flank ? 3 : e.retort ? 29 : 8);
   const set=e.state==='guard' ? a.brace : 0;
-  const sx=24+thrust-4*a.block-3*wind+6*drop+4*set, sy=-30+fold*15+vent*14;
+  const sx=24+thrust-4*a.block-3*wind+6*drop+4*set;
+  const sy=-30+fold*15+vent*14+(e.flank ? -15*wind+5*strike : 0);
   for (const side of [-1,1]) piston(c,x-8,y+side*5+5,sx,sy+side*6,7,side<0 ? brass : shell);
   core(c,x-11,y+3,a,9.2);
   bulwark(c,sx,sy,a);
